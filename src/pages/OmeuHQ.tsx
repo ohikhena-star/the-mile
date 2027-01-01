@@ -9,13 +9,13 @@ import { SalesModule } from './omeu/SalesModule';
 import { AdsModule, ClinicsModule, GrantsModule, NetworkingModule, TeamModule } from './omeu/OperationsModules';
 
 const BUILTIN_TABS = [
-  { value: 'sales', label: 'Sales & CRM' },
-  { value: 'content', label: 'Content & Marketing' },
+  { value: 'sales', label: 'Sales' },
+  { value: 'content', label: 'Content' },
   { value: 'grants', label: 'Grants' },
-  { value: 'clinics', label: 'Events & Clinics' },
-  { value: 'networking', label: 'Networking' },
-  { value: 'team', label: 'Team Expansion' },
-  { value: 'ads', label: 'Paid Ads' },
+  { value: 'clinics', label: 'Events' },
+  { value: 'networking', label: 'Network' },
+  { value: 'team', label: 'Team' },
+  { value: 'ads', label: 'Ads' },
 ];
 
 export function OmeuHQ() {

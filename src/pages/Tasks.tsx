@@ -95,10 +95,10 @@ export function Tasks() {
           onChange={changeTab}
           options={[
             { value: 'today', label: 'Today', count: todayList.filter((i) => isOpen(i.status)).length },
-            { value: 'upcoming', label: 'Next 14 days', count: upcomingList.filter((i) => isOpen(i.status)).length },
-            { value: 'overdue', label: 'Overdue / Missed', count: overdue.length + missedRec.length },
-            { value: 'all', label: 'All tasks', count: allTasks.length },
-            { value: 'recurring', label: 'Recurring rules', count: data.recurring_tasks.length },
+            { value: 'upcoming', label: 'Upcoming', count: upcomingList.filter((i) => isOpen(i.status)).length },
+            { value: 'overdue', label: 'Overdue', count: overdue.length + missedRec.length },
+            { value: 'all', label: 'All', count: allTasks.length },
+            { value: 'recurring', label: 'Recurring', count: data.recurring_tasks.length },
           ]}
         />
       </div>
@@ -130,23 +130,23 @@ export function Tasks() {
             <Search className="w-4 h-4 text-sub absolute left-3 top-1/2 -translate-y-1/2" />
             <input className="field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" />
           </div>
-          <div className="grid grid-cols-3 sm:flex items-center gap-2">
+          <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2">
             <Select
               value={cat}
               onChange={setCat}
-              className="text-xs sm:text-sm sm:min-w-[140px]"
-              options={[{ value: 'all', label: 'Category' }, ...getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))]}
+              className="!px-2 sm:!px-3 text-[11px] sm:text-sm sm:min-w-[140px]"
+              options={[{ value: 'all', label: 'Type' }, ...getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))]}
             />
             <Select
               value={prio}
               onChange={setPrio}
-              className="text-xs sm:text-sm sm:min-w-[120px]"
+              className="!px-2 sm:!px-3 text-[11px] sm:text-sm sm:min-w-[120px]"
               options={[{ value: 'all', label: 'Priority' }, ...PRIORITIES]}
             />
             <Select
               value={status}
               onChange={setStatus}
-              className="text-xs sm:text-sm sm:min-w-[130px]"
+              className="!px-2 sm:!px-3 text-[11px] sm:text-sm sm:min-w-[130px]"
               options={[{ value: 'all', label: 'Status' }, ...TASK_STATUSES]}
             />
           </div>

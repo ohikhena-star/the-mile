@@ -55,4 +55,6 @@ export const api = {
   socialSync: (provider?: 'youtube' | 'instagram') =>
     request<{ ok: boolean; synced: number; errors: Record<string, string> }>('POST', '/social/sync', provider ? { provider } : {}),
   socialDisconnect: (provider: 'youtube' | 'instagram') => request<{ ok: boolean }>('DELETE', `/social/${provider}`),
+  loadDemo: () => request<{ ok: boolean }>('POST', '/demo/load', {}),
+  clearDemo: () => request<{ ok: boolean }>('POST', '/demo/clear', {}),
 };

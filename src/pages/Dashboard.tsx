@@ -30,7 +30,10 @@ export function Dashboard() {
         <div className="space-y-0.5">
           <p className="text-xs text-sub font-medium">{fmtDate(t, 'EEEE, d MMMM')}</p>
           <p className="text-base sm:text-xl font-semibold tracking-tight text-ink">
-            {greeting}, {user?.name?.split(' ')[0]}
+            {greeting},{' '}
+            {user?.name?.includes(',')
+              ? user.name.split(',')[1]?.trim().split(/\s+/)[0] || user.name
+              : user?.name?.trim().split(/\s+/)[0]}
           </p>
         </div>
         <DesktopUtilities />

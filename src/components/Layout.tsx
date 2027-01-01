@@ -215,14 +215,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className={`flex-1 min-w-0 pb-28 md:pb-10 transition-all duration-200 ${collapsed ? 'md:pl-[72px]' : 'md:pl-60 lg:pl-64'}`}>
+      <main className={`flex-1 min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10 transition-all duration-200 ${collapsed ? 'md:pl-[72px]' : 'md:pl-60 lg:pl-64'}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-0 sm:pt-6">
           {children}
         </div>
       </main>
 
       {/* Mobile Floating Bottom Pill Nav */}
-      <div className="md:hidden fixed bottom-4 inset-x-3 z-30 flex items-center justify-center gap-2 pointer-events-none">
+      <div className="md:hidden fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] inset-x-3 z-30 flex items-center justify-center gap-2 pointer-events-none">
         <nav className="pointer-events-auto flex items-center gap-0.5 px-1.5 py-1.5 rounded-full bg-surface/95 backdrop-blur-md border border-line shadow-float">
           {MOBILE_PRIMARY.map(({ to, label, icon }) => (
             <NavLink

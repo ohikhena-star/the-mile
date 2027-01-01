@@ -4,7 +4,7 @@
  * every read/write to the signed-in user (see server/app.ts). All statements are
  * idempotent so the schema can be applied on every cold start.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const owned = `
   id uuid primary key default gen_random_uuid(),
@@ -388,6 +388,12 @@ create table if not exists social_connections (${owned},
   last_synced_at timestamptz,
   unique (user_id, provider)
 );
+
+alter table goals add column if not exists is_demo boolean not null default false;
+alter table goal_milestones add column if not exists is_demo boolean not null default false;
+alter table tasks add column if not exists is_demo boolean not null default false;
+alter table habits add column if not exists is_demo boolean not null default false;
+alter table savings_transactions add column if not exists is_demo boolean not null default false;
 
 create index if not exists idx_goals_user on goals(user_id);
 create index if not exists idx_milestones_goal on goal_milestones(goal_id);

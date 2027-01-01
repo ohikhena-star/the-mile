@@ -433,6 +433,149 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
     }
   }
 
+  if (parts[0] === 'demo') {
+    if (parts[1] === 'load' && method === 'POST') {
+      const counts = await db.query<{ g: number; t: number; c: number; s: number; r: number }>(
+        `select
+          (select count(*)::int from goals where user_id = $1) as g,
+          (select count(*)::int from tasks where user_id = $1) as t,
+          (select count(*)::int from calendar_events where user_id = $1) as c,
+          (select count(*)::int from savings_transactions where user_id = $1) as s,
+          (select count(*)::int from revenue_entries where user_id = $1) as r`,
+        [uid],
+      );
+      const c = counts[0];
+      if (c && (c.g > 0 || c.t > 0 || c.c > 0 || c.s > 0 || c.r > 0)) {
+        throw new HttpError(400, 'Demo data can only be loaded when goals, tasks, calendar, and finance are empty.');
+      }
+
+      const qRows = await db.query<{ id: string; quarter: number }>(
+        'select id, quarter from quarters where user_id = $1 order by quarter asc',
+        [uid],
+      );
+      const qMap = new Map(qRows.map((r) => [Number(r.quarter), r.id]));
+      const accRows = await db.query<{ id: string }>('select id from financial_accounts where user_id = $1 limit 1', [uid]);
+
+      const queries: Query[] = [];
+      const addDays = (base: Date, days: number) => {
+        const d = new Date(base);
+        d.setUTCDate(d.getUTCDate() + days);
+        return d.toISOString().slice(0, 10);
+      };
+      const now = new Date();
+      const d0 = addDays(now, 0);
+      const d1 = addDays(now, 1);
+      const d2 = addDays(now, 2);
+
+      let q1 = qMap.get(1);
+      if (!q1) {
+        q1 = randomUUID();
+        queries.push({
+          text: `insert into quarters (id, user_id, year, quarter, title, focus, start_date, end_date) values ($1, $2, 2027, 1, 'Q1 · January–March', 'Foundation', '2027-01-01', '2027-03-31')`,
+          params: [q1, uid],
+        });
+      }
+      const q2 = qMap.get(2) ?? q1;
+      const q3 = qMap.get(3) ?? q1;
+
+      let accId = accRows[0]?.id;
+      if (!accId) {
+        accId = randomUUID();
+        queries.push({
+          text: `insert into financial_accounts (id, user_id, name, currency, is_primary) values ($1, $2, 'Primary account', 'NGN', true)`,
+          params: [accId, uid],
+        });
+      }
+
+      const g1 = randomUUID();
+      const g2 = randomUUID();
+      const g3 = randomUUID();
+
+      queries.push(
+        {
+          text: `insert into goals (id, user_id, title, description, category, start_date, target_date, priority, status, progress_mode, progress, is_main, is_demo)
+                 values ($1, $2, 'Launch & grow core product', 'Build steady recurring revenue and onboard early clients.', 'business', '2027-01-01', '2027-12-31', 'high', 'active', 'milestones', 0, true, true)`,
+          params: [g1, uid],
+        },
+        {
+          text: `insert into goals (id, user_id, title, description, category, start_date, target_date, priority, status, progress_mode, progress, is_main, is_demo)
+                 values ($1, $2, 'Stay consistent with fitness', 'Train 3x a week and hit daily movement targets.', 'fitness', '2027-01-01', '2027-12-31', 'medium', 'active', 'milestones', 0, false, true)`,
+          params: [g2, uid],
+        },
+        {
+          text: `insert into goals (id, user_id, title, description, category, start_date, target_date, priority, status, progress_mode, progress, is_main, is_demo)
+                 values ($1, $2, 'Build 6-month emergency reserve', 'Automate monthly transfers and track cash flow.', 'finance', '2027-01-01', '2027-12-31', 'high', 'active', 'milestones', 0, false, true)`,
+          params: [g3, uid],
+        },
+        {
+          text: `insert into goal_milestones (id, user_id, goal_id, quarter_id, title, due_date, done, sort, is_demo)
+                 values ($1, $2, $3, $4, 'Close first 5 paying clients', $5, false, 1, true)`,
+          params: [randomUUID(), uid, g1, q1, '2027-03-31'],
+        },
+        {
+          text: `insert into goal_milestones (id, user_id, goal_id, quarter_id, title, due_date, done, sort, is_demo)
+                 values ($1, $2, $3, $4, 'Complete 36 strength & cardio sessions', $5, false, 1, true)`,
+          params: [randomUUID(), uid, g2, q2, '2027-06-30'],
+        },
+        {
+          text: `insert into goal_milestones (id, user_id, goal_id, quarter_id, title, due_date, done, sort, is_demo)
+                 values ($1, $2, $3, $4, 'Reach 50% of reserve target', $5, false, 1, true)`,
+          params: [randomUUID(), uid, g3, q3, '2027-09-30'],
+        },
+      );
+
+      const demoTasks = [
+        { title: 'Review weekly priorities & top 3 outcomes', cat: 'personal', prio: 'high', date: d0, goal: g1 },
+        { title: 'Send 5 client follow-up messages', cat: 'business', prio: 'high', date: d0, goal: g1 },
+        { title: '45-minute strength & mobility workout', cat: 'fitness', prio: 'medium', date: d1, goal: g2 },
+        { title: 'Review monthly budget & savings transfer', cat: 'finance', prio: 'medium', date: d1, goal: g3 },
+        { title: 'Draft product update & customer notes', cat: 'business', prio: 'medium', date: d2, goal: g1 },
+        { title: 'Evening walk & weekly reflection', cat: 'personal', prio: 'low', date: d2, goal: null },
+      ];
+      for (const tk of demoTasks) {
+        queries.push({
+          text: `insert into tasks (id, user_id, goal_id, title, category, priority, status, due_date, is_demo)
+                 values ($1, $2, $3, $4, $5, $6, 'not_started', $7::date, true)`,
+          params: [randomUUID(), uid, tk.goal, tk.title, tk.cat, tk.prio, tk.date],
+        });
+      }
+
+      queries.push({
+        text: `insert into habits (id, user_id, name, icon, category, target_days, start_date, active, is_demo)
+               values ($1, $2, 'Daily deep work block (60m)', '🎯', 'business', '[1,2,3,4,5]'::jsonb, $3::date, true, true)`,
+        params: [randomUUID(), uid, d0],
+      });
+
+      const txItems = [
+        { type: 'deposit', amount: 250000, date: d0, note: 'Client retainer (Demo)' },
+        { type: 'deposit', amount: 120000, date: d1, note: 'Consulting session (Demo)' },
+        { type: 'withdrawal', amount: 45000, date: d0, note: 'Software & tools (Demo)' },
+        { type: 'withdrawal', amount: 28000, date: d2, note: 'Groceries & essentials (Demo)' },
+      ];
+      for (const tx of txItems) {
+        queries.push({
+          text: `insert into savings_transactions (id, user_id, account_id, tx_date, type, amount, note, is_demo)
+                 values ($1, $2, $3, $4::date, $5, $6, $7, true)`,
+          params: [randomUUID(), uid, accId, tx.date, tx.type, tx.amount, tx.note],
+        });
+      }
+
+      await db.batch(queries);
+      return json(200, { ok: true });
+    }
+
+    if (parts[1] === 'clear' && method === 'POST') {
+      await db.batch([
+        { text: 'delete from tasks where user_id = $1 and is_demo = true', params: [uid] },
+        { text: 'delete from goal_milestones where user_id = $1 and is_demo = true', params: [uid] },
+        { text: 'delete from goals where user_id = $1 and is_demo = true', params: [uid] },
+        { text: 'delete from habits where user_id = $1 and is_demo = true', params: [uid] },
+        { text: 'delete from savings_transactions where user_id = $1 and is_demo = true', params: [uid] },
+      ]);
+      return json(200, { ok: true });
+    }
+  }
+
   if (parts[0] === 'profile') {
     if (method === 'PATCH') {
       const { name, settings } = req.body ?? {};

@@ -138,10 +138,10 @@ export function Goals() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'annual', label: 'Annual goals', count: data.goals.filter((g) => g.status !== 'archived').length },
-          { value: 'quarters', label: 'Quarterly plan', count: data.goal_milestones.length },
-          { value: 'monthly', label: 'Monthly objectives', count: data.monthly_objectives.length },
-          { value: 'books', label: 'Books & reading', count: data.books.length },
+          { value: 'annual', label: 'Annual', count: data.goals.filter((g) => g.status !== 'archived').length },
+          { value: 'quarters', label: 'Quarters', count: data.goal_milestones.length },
+          { value: 'monthly', label: 'Monthly', count: data.monthly_objectives.length },
+          { value: 'books', label: 'Books', count: data.books.length },
         ]}
       />
 

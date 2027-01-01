@@ -4,7 +4,7 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Modal, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { describeRule } from '@/lib/recurrence';
-import { saveName, saveSettings, signOut, toast, useData, useSettings, useUser } from '@/lib/store';
+import { saveName, saveSettings, signOut, toast, useData, useSettings, useUser, refresh } from '@/lib/store';
 import { toggleTheme, useTheme } from '@/lib/theme';
 import { ui } from '@/lib/ui';
 
@@ -70,7 +70,7 @@ export function Settings() {
   const settings = useSettings();
   const theme = useTheme();
 
-  const [panel, setPanel] = useState<'profile' | 'reminders' | 'schedule' | 'password' | 'logout' | 'delete' | null>(null);
+  const [panel, setPanel] = useState<'profile' | 'reminders' | 'schedule' | 'password' | 'logout' | 'delete' | 'load_demo' | 'clear_demo' | null>(null);
   const [name, setName] = useState(user?.name ?? '');
   const [yearTheme, setYearTheme] = useState(settings?.yearTheme ?? 'Focus. Build. Become.');
   const [pw, setPw] = useState({ current: '', next: '' });
@@ -78,10 +78,25 @@ export function Settings() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
+
+  const hasDemoData =
+    data.goals.some((r) => r.is_demo) ||
+    data.goal_milestones.some((r) => r.is_demo) ||
+    data.tasks.some((r) => r.is_demo) ||
+    data.habits.some((r) => r.is_demo) ||
+    data.savings_transactions.some((r) => r.is_demo);
+
+  const isAccountEmpty =
+    data.goals.length === 0 &&
+    data.tasks.length === 0 &&
+    data.calendar_events.length === 0 &&
+    data.savings_transactions.length === 0 &&
+    data.revenue_entries.length === 0;
 
   const rem = settings?.reminders;
   const initials = (user?.name ?? 'U')
@@ -263,6 +278,21 @@ export function Settings() {
             label="Change password"
             onClick={() => setPanel('password')}
           />
+          {hasDemoData ? (
+            <SettingRow
+              icon="solar:eraser-bold-duotone"
+              label="Clear demo data"
+              value="Remove sample"
+              onClick={() => setPanel('clear_demo')}
+            />
+          ) : isAccountEmpty ? (
+            <SettingRow
+              icon="solar:magic-stick-3-bold-duotone"
+              label="Load demo data"
+              value="Sample set"
+              onClick={() => setPanel('load_demo')}
+            />
+          ) : null}
           <SettingRow
             icon="solar:download-minimalistic-bold-duotone"
             label="Export JSON backup"
@@ -295,6 +325,76 @@ export function Settings() {
           <span>Sign out</span>
         </button>
       </div>
+
+      {/* Load Demo Data Confirmation Modal */}
+      <Modal open={panel === 'load_demo'} onClose={() => !demoBusy && setPanel(null)} title="Load demo data">
+        <div className="space-y-4">
+          <p className="text-sm text-sub leading-relaxed">
+            This will add a sample set to explore The Mile: 3 annual goals with 1 quarterly milestone each, 6 tasks across today and the next 2 days, 1 habit, and 2 income + 2 expense entries. You can clear all demo records anytime.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setPanel(null)} className="btn-secondary" disabled={demoBusy}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={demoBusy}
+              onClick={async () => {
+                setDemoBusy(true);
+                try {
+                  await api.loadDemo();
+                  await refresh();
+                  setPanel(null);
+                  toast('Demo data loaded', { tone: 'success' });
+                } catch (err) {
+                  toast((err as Error).message || 'Could not load demo data', { tone: 'error' });
+                } finally {
+                  setDemoBusy(false);
+                }
+              }}
+              className="btn-primary"
+            >
+              {demoBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {demoBusy ? 'Loading…' : 'Load demo data'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Clear Demo Data Confirmation Modal */}
+      <Modal open={panel === 'clear_demo'} onClose={() => !demoBusy && setPanel(null)} title="Clear demo data">
+        <div className="space-y-4">
+          <p className="text-sm text-sub leading-relaxed">
+            This will remove only the seeded demo goals, milestones, tasks, habit, and finance entries. Anything you created yourself will stay untouched.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setPanel(null)} className="btn-secondary" disabled={demoBusy}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={demoBusy}
+              onClick={async () => {
+                setDemoBusy(true);
+                try {
+                  await api.clearDemo();
+                  await refresh();
+                  setPanel(null);
+                  toast('Demo data cleared', { tone: 'success' });
+                } catch (err) {
+                  toast((err as Error).message || 'Could not clear demo data', { tone: 'error' });
+                } finally {
+                  setDemoBusy(false);
+                }
+              }}
+              className="btn-primary !bg-rose-600 hover:!bg-rose-700 !text-white"
+            >
+              {demoBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {demoBusy ? 'Clearing…' : 'Clear demo data'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Delete Account Modal */}
       <Modal open={panel === 'delete'} onClose={() => !deletingAccount && setPanel(null)} title="Delete account">
