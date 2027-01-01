@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, Video } from 'lucide-react';
+import { Loader2, Plus, Trash2, Video } from 'lucide-react';
 import { Badge, EmptyState, Modal, ProgressBar } from '@/components/ui';
 import { CONTENT_FORMATS, CONTENT_STATUSES, PLATFORMS, label } from '@/lib/constants';
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
-import { db, toast, useData, useSettings } from '@/lib/store';
+import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import type { Row } from '@/lib/types';
 
 export function ContentModule() {
@@ -11,6 +11,8 @@ export function ContentModule() {
   const settings = useSettings();
   const [statusFilter, setStatusFilter] = useState('all');
   const [editor, setEditor] = useState<Partial<Row> | null>(null);
+  const [targetModal, setTargetModal] = useState<{ reels: string; carousels: string } | null>(null);
+  const [savingTargets, setSavingTargets] = useState(false);
 
   const wStart = weekStart(today());
   const wEnd = addDaysStr(wStart, 6);
@@ -57,20 +59,32 @@ export function ContentModule() {
   return (
     <div className="space-y-5">
       {/* Weekly Content Targets */}
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="card p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-sub">Weekly Reels target</span>
-            <span className="font-semibold text-ink">{reelsThisWeek} / {reelTarget}</span>
-          </div>
-          <ProgressBar value={(reelsThisWeek / Math.max(1, reelTarget)) * 100} className="h-1.5" />
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-sub">Weekly targets</span>
+          <button
+            type="button"
+            onClick={() => setTargetModal({ reels: String(reelTarget), carousels: String(carTarget) })}
+            className="text-[11px] text-sub hover:text-ink underline"
+          >
+            Edit targets
+          </button>
         </div>
-        <div className="card p-4 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-sub">Weekly Carousels target</span>
-            <span className="font-semibold text-ink">{carouselsThisWeek} / {carTarget}</span>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="card p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-sub">Weekly Reels target</span>
+              <span className="font-semibold text-ink">{reelsThisWeek} / {reelTarget}</span>
+            </div>
+            <ProgressBar value={(reelsThisWeek / Math.max(1, reelTarget)) * 100} className="h-1.5" />
           </div>
-          <ProgressBar value={(carouselsThisWeek / Math.max(1, carTarget)) * 100} className="h-1.5" />
+          <div className="card p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-sub">Weekly Carousels target</span>
+              <span className="font-semibold text-ink">{carouselsThisWeek} / {carTarget}</span>
+            </div>
+            <ProgressBar value={(carouselsThisWeek / Math.max(1, carTarget)) * 100} className="h-1.5" />
+          </div>
         </div>
       </div>
 
@@ -206,6 +220,49 @@ export function ContentModule() {
                 <button type="button" onClick={() => setEditor(null)} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary">Save</button>
               </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!targetModal} onClose={() => !savingTargets && setTargetModal(null)} title="Weekly content targets">
+        {targetModal && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (savingTargets) return;
+              setSavingTargets(true);
+              try {
+                await saveSettings({
+                  contentTargets: {
+                    reels: Math.max(0, Number(targetModal.reels || 0)),
+                    carousels: Math.max(0, Number(targetModal.carousels || 0)),
+                  },
+                });
+                setTargetModal(null);
+                toast('Content targets updated', { tone: 'success' });
+              } finally {
+                setSavingTargets(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="label">Reels per week</label>
+                <input type="number" min={0} className="field" value={targetModal.reels} onChange={(e) => setTargetModal({ ...targetModal, reels: e.target.value })} />
+              </div>
+              <div>
+                <label className="label">Carousels per week</label>
+                <input type="number" min={0} className="field" value={targetModal.carousels} onChange={(e) => setTargetModal({ ...targetModal, carousels: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setTargetModal(null)} className="btn-secondary" disabled={savingTargets}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingTargets}>
+                {savingTargets && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingTargets ? 'Saving…' : 'Save targets'}
+              </button>
             </div>
           </form>
         )}

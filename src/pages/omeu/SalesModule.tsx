@@ -1,16 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Briefcase, Plus, Trash2 } from 'lucide-react';
+import { Briefcase, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Badge, EmptyState, Modal } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { COMPANY_STAGES, LEAD_SOURCES, OUTREACH_TYPES, PIPELINE, label, naira } from '@/lib/constants';
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
 import { outreachTotals, pct, revenueTotal } from '@/lib/stats';
-import { db, toast, useData } from '@/lib/store';
+import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import type { Row } from '@/lib/types';
 
 export function SalesModule() {
   const data = useData();
+  const settings = useSettings();
   const t = today();
   const wStart = weekStart(t);
   const wEnd = addDaysStr(wStart, 6);
@@ -18,8 +19,25 @@ export function SalesModule() {
   const [stageFilter, setStageFilter] = useState('all');
   const [leadModal, setLeadModal] = useState<Partial<Row> | null>(null);
   const [outreachForm, setOutreachForm] = useState({ activity_date: t, type: 'cold_dm', count: 1, responses: 0, notes: '' });
+  const [activityModal, setActivityModal] = useState(false);
+  const [newActivityLabel, setNewActivityLabel] = useState('');
+  const [savingActivity, setSavingActivity] = useState(false);
   const [revModal, setRevModal] = useState(false);
   const [revForm, setRevForm] = useState({ entry_date: t, amount: '', client: '', description: '' });
+
+  const outreachTypes = useMemo(() => {
+    const custom = settings?.customOutreachTypes ?? [];
+    const seen = new Set(OUTREACH_TYPES.map((o) => o.value));
+    return [...OUTREACH_TYPES, ...custom.filter((c) => !seen.has(c.value))];
+  }, [settings?.customOutreachTypes]);
+
+  const recentOutreach = useMemo(
+    () =>
+      [...data.outreach_activities]
+        .sort((a, b) => (b.activity_date ?? '').localeCompare(a.activity_date ?? '') || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+        .slice(0, 8),
+    [data.outreach_activities],
+  );
 
   const todayOut = useMemo(() => outreachTotals(data, t, t), [data, t]);
   const weekOut = useMemo(() => outreachTotals(data, wStart, wEnd), [data, wStart, wEnd]);
@@ -119,11 +137,16 @@ export function SalesModule() {
 
       {/* Quick Daily Outreach Logger */}
       <form onSubmit={logOutreach} className="card p-4 space-y-3">
-        <h3 className="text-sm font-semibold">Log outreach & business development activity</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Log outreach & business development activity</h3>
+          <button type="button" onClick={() => setActivityModal(true)} className="text-[11px] text-sub hover:text-ink underline shrink-0">
+            + Custom activity
+          </button>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
           <div>
             <label className="label">Activity</label>
-            <Select value={outreachForm.type} onChange={(v) => setOutreachForm({ ...outreachForm, type: v })} options={OUTREACH_TYPES} />
+            <Select value={outreachForm.type} onChange={(v) => setOutreachForm({ ...outreachForm, type: v })} options={outreachTypes} />
           </div>
           <div>
             <label className="label">Count</label>
@@ -139,6 +162,29 @@ export function SalesModule() {
           </div>
           <button type="submit" className="btn-primary text-xs col-span-2 sm:col-span-1 h-[38px]">Log activity</button>
         </div>
+        {recentOutreach.length > 0 && (
+          <div className="pt-2 border-t border-line/60 space-y-1.5">
+            <p className="text-[11px] font-medium text-sub">Recent logged activities</p>
+            <div className="grid sm:grid-cols-2 gap-1.5">
+              {recentOutreach.map((o) => (
+                <div key={o.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-canvas border border-line/60 text-xs">
+                  <div className="min-w-0 truncate">
+                    <span className="font-medium text-ink">{label(outreachTypes, o.type)}</span>
+                    <span className="text-sub"> · {o.count} ({o.responses} resp) · {fmtDate(o.activity_date, 'd MMM')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => db.remove('outreach_activities', o.id)}
+                    className="text-faint hover:text-rose-600 shrink-0"
+                    aria-label="Delete activity"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </form>
 
       {/* CRM Pipeline */}
@@ -238,6 +284,77 @@ export function SalesModule() {
             <button type="submit" className="btn-primary">Save revenue</button>
           </div>
         </form>
+      </Modal>
+
+      {/* Custom Activity Types Modal */}
+      <Modal open={activityModal} onClose={() => setActivityModal(false)} title="Custom outreach activities">
+        <div className="space-y-4">
+          {(settings?.customOutreachTypes ?? []).length > 0 && (
+            <div className="space-y-1.5">
+              {(settings?.customOutreachTypes ?? []).map((c) => (
+                <div key={c.value} className="flex items-center justify-between px-3 py-2 rounded-xl bg-canvas border border-line/60 text-xs">
+                  <span className="font-medium text-ink">{c.label}</span>
+                  <button
+                    type="button"
+                    disabled={savingActivity}
+                    onClick={async () => {
+                      setSavingActivity(true);
+                      try {
+                        const next = (settings?.customOutreachTypes ?? []).filter((x) => x.value !== c.value);
+                        await saveSettings({ customOutreachTypes: next });
+                        if (outreachForm.type === c.value) setOutreachForm((f) => ({ ...f, type: 'cold_dm' }));
+                        toast('Activity removed');
+                      } finally {
+                        setSavingActivity(false);
+                      }
+                    }}
+                    className="text-faint hover:text-rose-600"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const trimmed = newActivityLabel.trim();
+              if (!trimmed || savingActivity) return;
+              setSavingActivity(true);
+              try {
+                const value = `${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'act'}_${Date.now().toString(36).slice(-4)}`;
+                const next = [...(settings?.customOutreachTypes ?? []), { value, label: trimmed }];
+                await saveSettings({ customOutreachTypes: next });
+                setOutreachForm((f) => ({ ...f, type: value }));
+                setNewActivityLabel('');
+                setActivityModal(false);
+                toast('Activity added', { tone: 'success' });
+              } finally {
+                setSavingActivity(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label className="label">Activity name</label>
+              <input
+                className="field"
+                required
+                value={newActivityLabel}
+                onChange={(e) => setNewActivityLabel(e.target.value)}
+                placeholder="e.g. Walk-in visits, WhatsApp broadcasts, Pitch decks"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setActivityModal(false)} className="btn-secondary" disabled={savingActivity}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingActivity}>
+                {savingActivity && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingActivity ? 'Saving…' : 'Add activity'}
+              </button>
+            </div>
+          </form>
+        </div>
       </Modal>
     </div>
   );

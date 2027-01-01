@@ -43,6 +43,13 @@ export interface Settings {
     deadlineDays: number;
   };
   customCategories?: { value: string; label: string; color: string; bg: string; isGoal?: boolean }[];
+  customOutreachTypes?: { value: string; label: string }[];
+  hiddenBusinessTabs?: string[];
+  customBusinessSections?: {
+    id: string;
+    label: string;
+    items: { id: string; title: string; status: string; date?: string; notes?: string }[];
+  }[];
   dismissedNotifications: string[];
 }
 
