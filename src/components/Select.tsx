@@ -27,7 +27,12 @@ export function Select({
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 200 });
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left: number; width: number; maxHeight: number }>({
+    top: 0,
+    left: 0,
+    width: 200,
+    maxHeight: 240,
+  });
 
   const current = options.find((o) => o.value === value);
 
@@ -37,9 +42,25 @@ export function Select({
     if (rect) {
       const w = Math.max(rect.width, 160);
       const maxLeft = window.innerWidth - w - 12;
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const top = spaceBelow < 220 && rect.top > 240 ? rect.top - 220 : rect.bottom + 6;
-      setPos({ top, left: Math.max(12, Math.min(rect.left, maxLeft)), width: w });
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const estHeight = Math.min(240, Math.max(52, options.length * 38 + 14));
+      const openUp = spaceBelow < estHeight && spaceAbove > spaceBelow;
+      setPos(
+        openUp
+          ? {
+              bottom: window.innerHeight - rect.top + 6,
+              left: Math.max(12, Math.min(rect.left, maxLeft)),
+              width: w,
+              maxHeight: Math.min(240, Math.max(80, spaceAbove)),
+            }
+          : {
+              top: rect.bottom + 6,
+              left: Math.max(12, Math.min(rect.left, maxLeft)),
+              width: w,
+              maxHeight: Math.min(240, Math.max(80, spaceBelow)),
+            },
+      );
     }
     const onDown = (e: MouseEvent) => {
       if (btnRef.current?.contains(e.target as Node) || menuRef.current?.contains(e.target as Node)) return;
@@ -52,7 +73,7 @@ export function Select({
       window.removeEventListener('mousedown', onDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, options.length]);
 
   return (
     <>
@@ -81,8 +102,14 @@ export function Select({
         createPortal(
           <div
             ref={menuRef}
-            style={{ top: pos.top, left: pos.left, minWidth: pos.width }}
-            className="fixed z-[100] max-h-60 overflow-y-auto no-scrollbar rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5"
+            style={{
+              ...(pos.top !== undefined ? { top: pos.top } : {}),
+              ...(pos.bottom !== undefined ? { bottom: pos.bottom } : {}),
+              left: pos.left,
+              minWidth: pos.width,
+              maxHeight: pos.maxHeight,
+            }}
+            className="fixed z-[100] overflow-y-auto no-scrollbar rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5"
           >
             {options.map((o) => {
               const active = o.value === value;
