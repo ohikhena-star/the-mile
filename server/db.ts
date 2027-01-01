@@ -29,6 +29,35 @@ async function createNeon(url: string): Promise<Db> {
   };
 }
 
+async function createPg(url: string): Promise<Db> {
+  const { Pool } = await import('pg');
+  const pool = new Pool({
+    connectionString: url,
+    ssl: url.includes('localhost') || url.includes('127.0.0.1') ? false : { rejectUnauthorized: false },
+  });
+  return {
+    kind: 'neon',
+    async query<T>(text: string, params: unknown[] = []) {
+      const res = await pool.query(text, params as any[]);
+      return res.rows as T[];
+    },
+    async batch(queries) {
+      if (!queries.length) return;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const q of queries) await client.query(q.text, q.params as any[]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+  };
+}
+
 async function createPglite(): Promise<Db> {
   // Embedded Postgres for local development only (no DATABASE_URL set).
   const { PGlite } = await import('@electric-sql/pglite');
@@ -72,11 +101,15 @@ async function ensureSchema(db: Db) {
 export function getDb(): Promise<Db> {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+      const url = process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
       if (!url && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
         throw new Error('DATABASE_URL is not configured.');
       }
-      const db = url ? await createNeon(url) : await createPglite();
+      const db = url
+        ? url.includes('neon.tech')
+          ? await createNeon(url)
+          : await createPg(url)
+        : await createPglite();
       await ensureSchema(db);
       return db;
     })().catch((err) => {
