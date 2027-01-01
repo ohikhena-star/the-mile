@@ -56,7 +56,7 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-full text-sub h-8 px-2.5 text-xs font-medium transition hover:bg-muted hover:text-ink whitespace-nowrap;
   }
   .field {
-    @apply w-full h-9 rounded-xl border border-line bg-canvas/60 px-3 text-[13px] text-ink focus:border-ink focus:bg-surface focus:outline-none transition;
+    @apply w-full min-w-0 max-w-full h-9 rounded-xl border border-line bg-canvas/60 px-3 text-[13px] text-ink focus:border-ink focus:bg-surface focus:outline-none transition;
   }
   textarea.field {
     @apply h-auto py-2.5;

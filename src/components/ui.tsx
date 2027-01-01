@@ -45,7 +45,7 @@ export function Modal({
             </button>
           </div>
         )}
-        <div className="overflow-y-auto px-5 py-4 flex-1">{children}</div>
+        <div className="overflow-y-auto px-4 sm:px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex-1">{children}</div>
       </div>
     </div>
   );
@@ -345,7 +345,7 @@ export function ToastContainer() {
   const toasts = useToasts();
   if (!toasts.length) return null;
   return (
-    <div className="fixed bottom-20 md:bottom-5 right-4 z-[60] flex flex-col gap-2 max-w-sm">
+    <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-5 left-4 right-4 sm:left-auto z-[60] flex flex-col gap-2 sm:max-w-sm">
       {toasts.map((t) => (
         <div
           key={t.id}
