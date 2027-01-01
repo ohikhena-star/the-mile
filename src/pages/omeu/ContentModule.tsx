@@ -1,19 +1,86 @@
-import React, { useMemo, useState } from 'react';
-import { Loader2, Plus, Trash2, Video } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Loader2, Plus, RefreshCw, Trash2, Unlink, Video } from 'lucide-react';
 import { Badge, EmptyState, Modal, ProgressBar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { CONTENT_FORMATS, CONTENT_STATUSES, PLATFORMS, label } from '@/lib/constants';
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
-import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
+import { api } from '@/lib/api';
+import { db, refresh, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import type { Row } from '@/lib/types';
+
+type SocialProvider = 'youtube' | 'instagram';
+type SocialInfo = { configured: boolean; connected: boolean; accountName: string | null; lastSyncedAt: string | null; callbackUrl: string };
 
 export function ContentModule() {
   const data = useData();
   const settings = useSettings();
+  const [params, setParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState('all');
   const [editor, setEditor] = useState<Partial<Row> | null>(null);
   const [targetModal, setTargetModal] = useState<{ reels: string; carousels: string } | null>(null);
   const [savingTargets, setSavingTargets] = useState(false);
+  const [social, setSocial] = useState<Record<SocialProvider, SocialInfo> | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [connecting, setConnecting] = useState<SocialProvider | null>(null);
+
+  async function loadSocial() {
+    try {
+      const res = await api.socialStatus();
+      setSocial(res.providers);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  useEffect(() => {
+    loadSocial();
+    const socialState = params.get('social');
+    if (socialState === 'connected') {
+      const prov = params.get('provider');
+      toast(`${prov === 'youtube' ? 'YouTube' : 'Instagram'} connected!`, { tone: 'success' });
+      const next = new URLSearchParams(params);
+      next.delete('social');
+      next.delete('provider');
+      setParams(next, { replace: true });
+      refresh();
+    } else if (socialState === 'error') {
+      toast(params.get('message') || 'Could not connect social account', { tone: 'error' });
+      const next = new URLSearchParams(params);
+      next.delete('social');
+      next.delete('message');
+      setParams(next, { replace: true });
+    }
+  }, []);
+
+  async function connectProvider(provider: SocialProvider) {
+    setConnecting(provider);
+    try {
+      const res = await api.socialConnect(provider);
+      window.location.href = res.url;
+    } catch (err: any) {
+      toast(err?.message || 'Unable to start connection', { tone: 'error' });
+      setConnecting(null);
+    }
+  }
+
+  async function runSync(provider?: SocialProvider) {
+    setSyncing(true);
+    try {
+      const res = await api.socialSync(provider);
+      const errMsgs = Object.values(res.errors ?? {});
+      if (errMsgs.length > 0) {
+        toast(errMsgs[0], { tone: 'error' });
+      } else {
+        toast(`Synced ${res.synced} post${res.synced === 1 ? '' : 's'} & metrics`, { tone: 'success' });
+      }
+      await Promise.all([loadSocial(), refresh()]);
+    } catch (err: any) {
+      toast(err?.message || 'Sync failed', { tone: 'error' });
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   const wStart = weekStart(today());
   const wEnd = addDaysStr(wStart, 6);
@@ -89,6 +156,73 @@ export function ContentModule() {
         </div>
       </div>
 
+      {/* Social Auto-Sync */}
+      {social && (
+        <div className="card p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-ink">Auto-sync views & reach</h3>
+              <p className="text-[11px] text-sub">Connect YouTube or Instagram Business to pull published posts, views, reach, and engagement automatically.</p>
+            </div>
+            {(social.youtube.connected || social.instagram.connected) && (
+              <button type="button" onClick={() => runSync()} disabled={syncing} className="btn-primary text-xs shrink-0">
+                {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                {syncing ? 'Syncing…' : 'Sync now'}
+              </button>
+            )}
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {(['youtube', 'instagram'] as SocialProvider[]).map((prov) => {
+              const info = social[prov];
+              const title = prov === 'youtube' ? 'YouTube' : 'Instagram Business';
+              return (
+                <div key={prov} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-line/70">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-ink truncate">
+                      {title}
+                      {info.connected && info.accountName ? ` · ${info.accountName}` : ''}
+                    </p>
+                    <p className="text-[11px] text-sub truncate">
+                      {info.connected
+                        ? info.lastSyncedAt
+                          ? `Synced ${fmtDate(info.lastSyncedAt.slice(0, 10), 'd MMM')}`
+                          : 'Connected · Ready to sync'
+                        : info.configured
+                          ? 'Not connected'
+                          : `Needs ${prov === 'youtube' ? 'GOOGLE_CLIENT_ID/SECRET' : 'META_APP_ID/SECRET'} in Vercel`}
+                    </p>
+                  </div>
+                  {info.connected ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await api.socialDisconnect(prov);
+                        toast(`${title} disconnected`);
+                        loadSocial();
+                      }}
+                      className="btn-ghost text-xs text-sub hover:text-rose-500 shrink-0"
+                      title={`Disconnect ${title}`}
+                    >
+                      <Unlink className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={connecting === prov}
+                      onClick={() => connectProvider(prov)}
+                      className="btn-secondary text-xs shrink-0"
+                    >
+                      {connecting === prov && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Connect
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Select
@@ -129,7 +263,9 @@ export function ContentModule() {
                 {c.shoot_date && <span>Shoot: {fmtDate(c.shoot_date, 'd MMM')}</span>}
                 {c.edit_date && <span>Edit: {fmtDate(c.edit_date, 'd MMM')}</span>}
                 {c.publish_date && <span>Publish: {fmtDate(c.publish_date, 'd MMM')}</span>}
-                {c.metrics?.views && <span>Views: {c.metrics.views}</span>}
+                {c.metrics?.views != null && c.metrics?.views !== '' && <span>Views: {Number(c.metrics.views).toLocaleString()}</span>}
+                {c.metrics?.reach != null && c.metrics?.reach !== '' && <span>Reach: {Number(c.metrics.reach).toLocaleString()}</span>}
+                {c.metrics?.engagement != null && c.metrics?.engagement !== '' && <span>Engagement: {Number(c.metrics.engagement).toLocaleString()}</span>}
               </div>
             </div>
           ))}

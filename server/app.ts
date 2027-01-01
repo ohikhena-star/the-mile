@@ -4,10 +4,12 @@ import { DATA_TABLES, type DataTable } from './schema.js';
 import { hashPassword, parseCookies, SESSION_COOKIE, sessionCookie, signSession, verifyPassword, verifySession } from './auth.js';
 import { buildPublicSeed, buildSeed, defaultSettings } from './seed.js';
 import { isSmtpConfigured, sendOtpEmail } from './email.js';
+import { buildOAuthUrl, callbackUrl, handleOAuthCallback, isProviderConfigured, syncSocialMetrics, type SocialProvider } from './social.js';
 
 export interface ApiRequest {
   method: string;
   path: string; // e.g. "/auth/login" (without /api prefix)
+  query?: Record<string, string>;
   body: any;
   headers: Record<string, string | undefined>;
   secure: boolean;
@@ -364,10 +366,72 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
     throw new HttpError(404, 'Not found');
   }
 
+  // OAuth callback (authenticated via HMAC-signed state)
+  if (parts[0] === 'social' && parts[1] === 'callback' && parts[2] && method === 'GET') {
+    const provider = parts[2] as SocialProvider;
+    if (provider !== 'youtube' && provider !== 'instagram') throw new HttpError(404, 'Unknown provider');
+    const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:5273';
+    const proto = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : 'http');
+    const baseUrl = process.env.APP_URL || `${proto}://${host}`;
+    const q = req.query ?? {};
+    if (q.error) {
+      return { status: 302, body: null, headers: { Location: `/omeu?tab=content&social=error&message=${encodeURIComponent(q.error_description || q.error)}` } };
+    }
+    try {
+      await handleOAuthCallback(db, provider, String(q.code ?? ''), String(q.state ?? ''), baseUrl);
+      return { status: 302, body: null, headers: { Location: `/omeu?tab=content&social=connected&provider=${provider}` } };
+    } catch (err: any) {
+      return { status: 302, body: null, headers: { Location: `/omeu?tab=content&social=error&message=${encodeURIComponent(err?.message || 'Connection failed')}` } };
+    }
+  }
+
   // ---------------- everything below requires a session ----------------
   const user = await currentUser(db, req);
   if (!user) throw new HttpError(401, 'Not signed in');
   const uid: string = user.id;
+
+  if (parts[0] === 'social') {
+    const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost:5273';
+    const proto = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : 'http');
+    const baseUrl = process.env.APP_URL || `${proto}://${host}`;
+
+    if (parts[1] === 'status' && method === 'GET') {
+      const rows = await db.query<any>(
+        'select provider, account_name, last_synced_at from social_connections where user_id = $1',
+        [uid],
+      );
+      const byProv = Object.fromEntries(rows.map((r) => [r.provider, r]));
+      const info = (p: SocialProvider) => ({
+        configured: isProviderConfigured(p),
+        connected: Boolean(byProv[p]),
+        accountName: byProv[p]?.account_name ?? null,
+        lastSyncedAt: byProv[p]?.last_synced_at ?? null,
+        callbackUrl: callbackUrl(baseUrl, p),
+      });
+      return json(200, { providers: { youtube: info('youtube'), instagram: info('instagram') } });
+    }
+    if (parts[1] === 'connect' && parts[2] && method === 'POST') {
+      const provider = parts[2] as SocialProvider;
+      if (provider !== 'youtube' && provider !== 'instagram') throw new HttpError(404, 'Unknown provider');
+      if (!isProviderConfigured(provider)) {
+        const needed = provider === 'youtube' ? 'GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET' : 'META_APP_ID & META_APP_SECRET';
+        throw new HttpError(400, `${provider === 'youtube' ? 'YouTube' : 'Instagram'} sync is not configured on the server yet (add ${needed} in Vercel).`);
+      }
+      return json(200, { url: buildOAuthUrl(provider, uid, baseUrl) });
+    }
+    if (parts[1] === 'sync' && method === 'POST') {
+      const provider = req.body?.provider as SocialProvider | undefined;
+      if (provider && provider !== 'youtube' && provider !== 'instagram') throw new HttpError(400, 'Unknown provider');
+      const result = await syncSocialMetrics(db, uid, provider);
+      return json(200, { ok: true, ...result });
+    }
+    if (parts[1] && !parts[2] && method === 'DELETE') {
+      const provider = parts[1] as SocialProvider;
+      if (provider !== 'youtube' && provider !== 'instagram') throw new HttpError(404, 'Unknown provider');
+      await db.query('delete from social_connections where user_id = $1 and provider = $2', [uid, provider]);
+      return json(200, { ok: true });
+    }
+  }
 
   if (parts[0] === 'profile') {
     if (method === 'PATCH') {

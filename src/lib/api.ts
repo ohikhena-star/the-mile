@@ -44,4 +44,15 @@ export const api = {
   update: (table: TableName, id: string, data: Partial<Row>) => request<{ row: Row }>('PATCH', `/data/${table}/${id}`, data),
   remove: (table: TableName, id: string) => request('DELETE', `/data/${table}/${id}`),
   batch: (ops: BatchOp[]) => request('POST', '/batch', { ops }),
+  socialStatus: () =>
+    request<{
+      providers: Record<
+        'youtube' | 'instagram',
+        { configured: boolean; connected: boolean; accountName: string | null; lastSyncedAt: string | null; callbackUrl: string }
+      >;
+    }>('GET', '/social/status'),
+  socialConnect: (provider: 'youtube' | 'instagram') => request<{ url: string }>('POST', `/social/connect/${provider}`, {}),
+  socialSync: (provider?: 'youtube' | 'instagram') =>
+    request<{ ok: boolean; synced: number; errors: Record<string, string> }>('POST', '/social/sync', provider ? { provider } : {}),
+  socialDisconnect: (provider: 'youtube' | 'instagram') => request<{ ok: boolean }>('DELETE', `/social/${provider}`),
 };

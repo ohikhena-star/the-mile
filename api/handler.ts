@@ -19,16 +19,22 @@ export default async function handler(req: IncomingMessage & { body?: any }, res
       return;
     }
   }
+  const query = Object.fromEntries(url.searchParams.entries());
   const result = await handle({
     method: req.method ?? 'GET',
     path,
+    query,
     body,
     headers: req.headers as Record<string, string | undefined>,
     secure: true,
   });
   res.statusCode = result.status;
+  for (const [k, v] of Object.entries(result.headers ?? {})) res.setHeader(k, v);
+  if (result.status >= 300 && result.status < 400) {
+    res.end();
+    return;
+  }
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  for (const [k, v] of Object.entries(result.headers ?? {})) res.setHeader(k, v);
   res.end(JSON.stringify(result.body));
 }

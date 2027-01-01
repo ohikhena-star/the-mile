@@ -4,7 +4,7 @@
  * every read/write to the signed-in user (see server/app.ts). All statements are
  * idempotent so the schema can be applied on every cold start.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const owned = `
   id uuid primary key default gen_random_uuid(),
@@ -376,6 +376,17 @@ create table if not exists books (${owned},
   started_on date,
   finished_on date,
   notes text
+);
+
+create table if not exists social_connections (${owned},
+  provider text not null check (provider in ('youtube', 'instagram')),
+  account_id text not null,
+  account_name text,
+  access_token text not null,
+  refresh_token text,
+  expires_at timestamptz,
+  last_synced_at timestamptz,
+  unique (user_id, provider)
 );
 
 create index if not exists idx_goals_user on goals(user_id);

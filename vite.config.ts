@@ -18,13 +18,18 @@ function devApi(): Plugin {
           const result = await mod.handle({
             method: req.method ?? 'GET',
             path: url.pathname.replace(/^\/api/, ''),
+            query: Object.fromEntries(url.searchParams.entries()),
             body: raw ? JSON.parse(raw) : undefined,
             headers: req.headers,
             secure: false,
           });
           res.statusCode = result.status;
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
           for (const [k, v] of Object.entries(result.headers ?? {})) res.setHeader(k, v as string);
+          if (result.status >= 300 && result.status < 400) {
+            res.end();
+            return;
+          }
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
           res.end(JSON.stringify(result.body));
         } catch (err) {
           console.error(err);
@@ -38,7 +43,18 @@ function devApi(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  for (const k of ['DATABASE_URL', 'SESSION_SECRET', 'PGLITE_DIR']) if (env[k] && !process.env[k]) process.env[k] = env[k];
+  for (const k of [
+    'DATABASE_URL',
+    'SESSION_SECRET',
+    'PGLITE_DIR',
+    'GOOGLE_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET',
+    'META_APP_ID',
+    'META_APP_SECRET',
+    'APP_URL',
+  ]) {
+    if (env[k] && !process.env[k]) process.env[k] = env[k];
+  }
   return {
     plugins: [react(), devApi()],
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
