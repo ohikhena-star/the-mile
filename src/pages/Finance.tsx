@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { ArrowDownLeft, ArrowUpRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Badge, EmptyState, Modal, PageHeader, ProgressBar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
@@ -287,8 +287,11 @@ export function Finance() {
           </div>
           <div><label className="label">Note</label><input className="field" value={txForm.note} onChange={(e) => setTxForm({ ...txForm, note: e.target.value })} placeholder="e.g. January salary savings" /></div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setTxModal(null)} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary">Save</button>
+            <button type="button" onClick={() => setTxModal(null)} className="btn-secondary" disabled={savingTx}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={savingTx}>
+              {savingTx && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {savingTx ? 'Saving…' : 'Save'}
+            </button>
           </div>
         </form>
       </Modal>
@@ -322,8 +325,11 @@ export function Finance() {
                 </button>
               ) : <span />}
               <div className="flex gap-2">
-                <button type="button" onClick={() => setEditGoal(null)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary">Save</button>
+                <button type="button" onClick={() => setEditGoal(null)} className="btn-secondary" disabled={savingFinGoal}>Cancel</button>
+                <button type="submit" className="btn-primary" disabled={savingFinGoal}>
+                  {savingFinGoal && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {savingFinGoal ? 'Saving…' : 'Save'}
+                </button>
               </div>
             </div>
           </form>

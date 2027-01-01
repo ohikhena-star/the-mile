@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowUp, CalendarClock, CheckSquare, Plus, Repeat, Search } from 'lucide-react';
+import { ArrowUp, CalendarClock, CheckSquare, Loader2, Plus, Repeat, Search } from 'lucide-react';
 import { AgendaRow } from '@/components/AgendaRow';
 import { Select } from '@/components/Select';
 import { Badge, CategoryPill, EmptyState, PageHeader, Tabs } from '@/components/ui';
@@ -113,11 +113,11 @@ export function Tasks() {
           />
           <button
             type="submit"
-            disabled={!quickTitle.trim()}
+            disabled={!quickTitle.trim() || addingQuick}
             aria-label="Add task"
             className="w-8 h-8 rounded-xl bg-ink text-surface flex items-center justify-center shrink-0 disabled:opacity-30 transition"
           >
-            <ArrowUp className="w-4 h-4" />
+            {addingQuick ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
           </button>
         </form>
       )}

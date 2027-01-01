@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { ArrowLeftRight, BookOpen, Check, Edit3, Plus, Target, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Target, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, ProgressBar, Tabs } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
@@ -16,7 +16,7 @@ export function Goals() {
   const settings = useSettings();
   const [tab, setTab] = useState<'annual' | 'quarters' | 'monthly' | 'books'>('annual');
   const [catFilter, setCatFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useState('open');
   const [selectedGoal, setSelectedGoal] = useState<Row | null>(null);
   const [editGoal, setEditGoal] = useState<Partial<Row> | null>(null);
   const [newMilestone, setNewMilestone] = useState('');
@@ -31,7 +31,7 @@ export function Goals() {
   const goals = useMemo(() => {
     return data.goals
       .filter((g) => (catFilter === 'all' ? true : g.category === catFilter))
-      .filter((g) => (statusFilter === 'all' ? true : statusFilter === 'active' ? !['archived', 'completed'].includes(g.status) : g.status === statusFilter))
+      .filter((g) => (statusFilter === 'all' ? true : statusFilter === 'open' ? !['archived', 'completed'].includes(g.status) : g.status === statusFilter))
       .sort((a, b) => (a.is_main ? -1 : b.is_main ? 1 : (a.sort ?? 0) - (b.sort ?? 0)));
   }, [data.goals, catFilter, statusFilter]);
 
@@ -149,7 +149,7 @@ export function Goals() {
               value={statusFilter}
               onChange={setStatusFilter}
               className="text-xs sm:text-sm sm:min-w-[160px]"
-              options={[{ value: 'active', label: 'Active & paused' }, { value: 'all', label: 'All statuses' }, ...GOAL_STATUSES]}
+              options={[{ value: 'open', label: 'Active & paused' }, { value: 'all', label: 'All statuses' }, ...GOAL_STATUSES]}
             />
           </div>
 
@@ -558,7 +558,10 @@ export function Goals() {
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
               <button type="button" onClick={() => setEditGoal(null)} className="btn-secondary" disabled={savingGoal}>Cancel</button>
-              <button type="submit" className="btn-primary" disabled={savingGoal}>{savingGoal ? 'Saving…' : 'Save goal'}</button>
+              <button type="submit" className="btn-primary" disabled={savingGoal}>
+                {savingGoal && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingGoal ? 'Saving…' : 'Save goal'}
+              </button>
             </div>
           </form>
         )}
@@ -602,7 +605,10 @@ export function Goals() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditBook(null)} className="btn-secondary" disabled={savingBook}>Cancel</button>
-              <button type="submit" className="btn-primary" disabled={savingBook}>{savingBook ? 'Saving…' : 'Save'}</button>
+              <button type="submit" className="btn-primary" disabled={savingBook}>
+                {savingBook && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingBook ? 'Saving…' : 'Save'}
+              </button>
             </div>
           </form>
         )}

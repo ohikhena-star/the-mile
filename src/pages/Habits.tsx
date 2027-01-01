@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Flame, Plus, Trash2 } from 'lucide-react';
+import { Flame, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Badge, CheckCircle, Modal, PageHeader, ProgressBar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
@@ -317,8 +317,11 @@ export function Habits() {
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setModal(false)} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary">Create habit</button>
+            <button type="button" onClick={() => setModal(false)} className="btn-secondary" disabled={savingHabit}>Cancel</button>
+            <button type="submit" className="btn-primary" disabled={savingHabit}>
+              {savingHabit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {savingHabit ? 'Creating…' : 'Create habit'}
+            </button>
           </div>
         </form>
       </Modal>
