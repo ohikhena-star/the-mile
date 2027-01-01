@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { MileMark } from './MileLogo';
 import { api } from '@/lib/api';
 import { signedIn, useApp } from '@/lib/store';
 
@@ -130,9 +131,9 @@ export function AuthGate() {
     <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
       <div className="w-full max-w-md card p-6 sm:p-7 space-y-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-2xl bg-ink text-surface flex items-center justify-center text-sm font-bold">M</div>
+          <MileMark className="w-9 h-9 rounded-2xl" />
           <div>
-            <p className="text-sm font-semibold text-ink">The Mile</p>
+            <p className="text-sm font-semibold text-ink">the mile</p>
             <p className="text-[11px] text-sub">2027 Personal Life &amp; Goals OS</p>
           </div>
         </div>

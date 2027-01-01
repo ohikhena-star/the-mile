@@ -10,6 +10,7 @@ import { ui, useUi } from '@/lib/ui';
 import { ItemDetailModal, QuickAddModal, RecurringEditorModal, TaskEditorModal } from './TaskModals';
 import { ReflectionModal } from './ReflectionModal';
 import { CelebrationCard } from './CelebrationCard';
+import { MileMark } from './MileLogo';
 import { ToastContainer } from './ui';
 
 const NAV = [
@@ -115,8 +116,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       >
         <div className={`pt-6 pb-4 flex items-center ${collapsed ? 'px-3 justify-center flex-col gap-2' : 'px-5 justify-between'}`}>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-ink text-surface flex items-center justify-center text-xs font-bold shrink-0">M</div>
-            {!collapsed && <p className="text-sm font-semibold leading-tight truncate">The Mile</p>}
+            <MileMark className="w-8 h-8 rounded-xl" />
+            {!collapsed && <p className="text-sm font-semibold leading-tight truncate">the mile</p>}
           </div>
           <div className="flex items-center gap-1">
             {!collapsed && (

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
 import { Layout } from './components/Layout';
+import { MileLogo } from './components/MileLogo';
 import { loadSession, useApp } from './lib/store';
 import { Analytics } from './pages/Analytics';
 import { CalendarPage } from './pages/CalendarPage';
@@ -30,17 +31,8 @@ export function App() {
   if (status === 'loading' || !splashDone) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
-        <div className="text-center space-y-3">
-          <div className="w-14 h-14 rounded-3xl bg-ink text-surface flex items-center justify-center text-xl font-bold mx-auto shadow-float">
-            M
-          </div>
-          <div className="space-y-1">
-            <p className="text-lg font-semibold tracking-tight text-ink">The Mile</p>
-            <p className="text-xs text-sub">Plan · Execute · Reflect</p>
-          </div>
-          <div className="w-24 h-1 rounded-full bg-muted overflow-hidden mx-auto mt-2">
-            <div className="h-full w-1/2 rounded-full bg-ink animate-pulse" />
-          </div>
+        <div className="animate-pulse">
+          <MileLogo size="lg" />
         </div>
       </div>
     );
