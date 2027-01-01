@@ -247,6 +247,9 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
         await sendOtpEmail(normalizedEmail, rows[0].name, code);
         return json(200, { ok: true, delivered: 'email' });
       }
+      if (process.env.VERCEL || (process.env.NODE_ENV === 'production' && !process.env.VITEST)) {
+        throw new HttpError(503, 'Password reset email is not configured yet. Set SMTP_HOST, SMTP_USER, and SMTP_PASS.');
+      }
       return json(200, { ok: true, delivered: 'local', resetCode: code });
     }
     if (action === 'reset-password' && method === 'POST') {
