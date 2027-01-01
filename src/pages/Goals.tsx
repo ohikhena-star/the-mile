@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Target, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Sparkles, Target, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, ProgressBar, Tabs } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { BOOK_STATUSES, CATEGORIES, CATEGORY_SWATCHES, GOAL_STATUSES, PRIORITIES, PROGRESS_MODES, catMeta, getGoalCategories, label, type CategoryDef } from '@/lib/constants';
-import { fmtDate, MONTHS, today } from '@/lib/dates';
+import { fmtDate, MONTHS, today, uid, WEEKDAYS_SHORT } from '@/lib/dates';
+import { api } from '@/lib/api';
+import { buildGoalPlan } from '@/lib/goalPlan';
 import { goalMilestones, goalProgress } from '@/lib/stats';
-import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
+import { db, refresh, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
-import type { Row } from '@/lib/types';
+import type { BatchOp, Row } from '@/lib/types';
 
 export function Goals() {
   const data = useData();
@@ -33,6 +35,15 @@ export function Goals() {
     isGoal: true,
   });
   const [savingCat, setSavingCat] = useState(false);
+  const [planModal, setPlanModal] = useState<{
+    goal: Row;
+    startDate: string;
+    weeks: number;
+    weekdays: number[];
+    dailyFocus: string;
+    createMilestones: boolean;
+  } | null>(null);
+  const [savingPlan, setSavingPlan] = useState(false);
 
   const goalCategories = useMemo(() => getGoalCategories(settings?.customCategories), [settings?.customCategories]);
 
@@ -471,9 +482,27 @@ export function Goals() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <p className="label mb-0">Associated tasks</p>
-                <button type="button" onClick={() => ui.openQuickAdd({ goal_id: detailGoal.id, category: detailGoal.category })} className="btn-ghost text-xs">
-                  <Plus className="w-3.5 h-3.5" /> Add task
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlanModal({
+                        goal: detailGoal,
+                        startDate: today(),
+                        weeks: 4,
+                        weekdays: [1, 2, 3, 4, 5],
+                        dailyFocus: '',
+                        createMilestones: true,
+                      })
+                    }
+                    className="btn-ghost text-xs"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Auto-plan
+                  </button>
+                  <button type="button" onClick={() => ui.openQuickAdd({ goal_id: detailGoal.id, category: detailGoal.category })} className="btn-ghost text-xs">
+                    <Plus className="w-3.5 h-3.5" /> Add task
+                  </button>
+                </div>
               </div>
               <div className="space-y-1">
                 {data.tasks.filter((t) => t.goal_id === detailGoal.id && !t.parent_id).map((t) => (
@@ -632,6 +661,166 @@ export function Goals() {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* ---------------- Auto-Plan (Yearly -> Weekly -> Daily) Modal ---------------- */}
+      <Modal
+        open={!!planModal}
+        onClose={() => !savingPlan && setPlanModal(null)}
+        title="Auto-plan: Weekly → Daily"
+        subtitle={planModal?.goal.title}
+        wide
+      >
+        {planModal && (() => {
+          const preview = buildGoalPlan({
+            goal: planModal.goal,
+            milestones: goalMilestones(data, planModal.goal.id, false),
+            quarters,
+            startDate: planModal.startDate,
+            weeks: planModal.weeks,
+            weekdays: planModal.weekdays,
+            dailyFocus: planModal.dailyFocus,
+            createMilestones: planModal.createMilestones,
+          });
+          return (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (savingPlan || planModal.weekdays.length === 0) return;
+                setSavingPlan(true);
+                try {
+                  const ops: BatchOp[] = [
+                    ...preview.weeklyMilestones.map((m) => ({
+                      op: 'insert' as const,
+                      table: 'goal_milestones' as const,
+                      data: {
+                        id: uid(),
+                        goal_id: planModal.goal.id,
+                        quarter_id: m.quarter_id,
+                        title: m.title,
+                        due_date: m.due_date,
+                        done: false,
+                      },
+                    })),
+                    ...preview.dailyTasks.map((tk) => ({
+                      op: 'insert' as const,
+                      table: 'tasks' as const,
+                      data: {
+                        id: uid(),
+                        goal_id: tk.goal_id,
+                        title: tk.title,
+                        category: tk.category,
+                        priority: tk.priority,
+                        status: 'not_started',
+                        due_date: tk.due_date,
+                      },
+                    })),
+                  ];
+                  if (ops.length > 0) {
+                    await api.batch(ops);
+                    await refresh();
+                  }
+                  setPlanModal(null);
+                  toast(`Created ${preview.weeklyMilestones.length} weekly milestones & ${preview.dailyTasks.length} daily tasks`, { tone: 'success' });
+                } catch (err) {
+                  toast((err as Error).message || 'Could not generate plan', { tone: 'error' });
+                } finally {
+                  setSavingPlan(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="label">Start date</label>
+                  <DateField value={planModal.startDate} onChange={(v) => setPlanModal({ ...planModal, startDate: v })} />
+                </div>
+                <div>
+                  <label className="label">Duration (weeks)</label>
+                  <Select
+                    value={String(planModal.weeks)}
+                    onChange={(v) => setPlanModal({ ...planModal, weeks: Number(v) })}
+                    options={[
+                      { value: '1', label: '1 week' },
+                      { value: '2', label: '2 weeks' },
+                      { value: '4', label: '4 weeks (1 month)' },
+                      { value: '8', label: '8 weeks' },
+                      { value: '12', label: '12 weeks (1 quarter)' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="label">Active days each week</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEKDAYS_SHORT.map((d, i) => {
+                    const active = planModal.weekdays.includes(i);
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          const next = active ? planModal.weekdays.filter((x) => x !== i) : [...planModal.weekdays, i].sort();
+                          setPlanModal({ ...planModal, weekdays: next });
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs border transition ${active ? 'bg-ink text-surface border-ink' : 'bg-canvas text-sub border-line'}`}
+                      >
+                        {d}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="label">Daily task focus (optional)</label>
+                <input
+                  className="field"
+                  value={planModal.dailyFocus}
+                  onChange={(e) => setPlanModal({ ...planModal, dailyFocus: e.target.value })}
+                  placeholder={`e.g. Work on ${planModal.goal.title}`}
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={planModal.createMilestones}
+                  onChange={(e) => setPlanModal({ ...planModal, createMilestones: e.target.checked })}
+                />
+                Also create weekly milestone checkpoints ({planModal.weeks})
+              </label>
+
+              <div className="p-3 rounded-2xl bg-canvas border border-line/70 space-y-1.5">
+                <p className="text-xs font-medium text-ink">
+                  Preview: {preview.weeklyMilestones.length} weekly milestones · {preview.dailyTasks.length} daily tasks
+                </p>
+                <div className="space-y-1 max-h-36 overflow-y-auto text-[11px] text-sub">
+                  {preview.dailyTasks.slice(0, 6).map((tk, idx) => (
+                    <div key={idx} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{tk.title}</span>
+                      <span className="shrink-0">{fmtDate(tk.due_date, 'EEE, d MMM')}</span>
+                    </div>
+                  ))}
+                  {preview.dailyTasks.length > 6 && (
+                    <p className="text-[11px] text-faint">+ {preview.dailyTasks.length - 6} more daily tasks…</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setPlanModal(null)} className="btn-secondary" disabled={savingPlan}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={savingPlan || planModal.weekdays.length === 0}>
+                  {savingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {savingPlan ? 'Creating plan…' : 'Create plan'}
+                </button>
+              </div>
+            </form>
+          );
+        })()}
       </Modal>
 
       {/* ---------------- Manage Categories Modal ---------------- */}
