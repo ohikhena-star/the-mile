@@ -25,6 +25,8 @@ export function Finance() {
   const [txModal, setTxModal] = useState<'deposit' | 'withdrawal' | null>(null);
   const [txForm, setTxForm] = useState({ tx_date: t, amount: '', goal_id: '', note: '' });
   const [editGoal, setEditGoal] = useState<Partial<Row> | null>(null);
+  const [savingTx, setSavingTx] = useState(false);
+  const [savingFinGoal, setSavingFinGoal] = useState(false);
 
   useEffect(() => {
     ui.setFabAction(() => setTxModal('deposit'));
@@ -47,35 +49,53 @@ export function Finance() {
 
   async function submitTx(e: React.FormEvent) {
     e.preventDefault();
-    if (!account || !txModal || !txForm.amount) return;
-    await db.insert('savings_transactions', {
-      account_id: account.id,
-      goal_id: txForm.goal_id || null,
-      tx_date: txForm.tx_date || t,
-      type: txModal,
-      amount: Number(txForm.amount),
-      note: txForm.note || null,
-    });
-    setTxModal(null);
-    setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' });
-    toast(txModal === 'deposit' ? 'Deposit recorded' : 'Withdrawal recorded', { tone: 'success' });
+    if (!account || !txModal || savingTx) return;
+    const amt = Number(txForm.amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast('Enter an amount greater than 0', { tone: 'error' });
+      return;
+    }
+    setSavingTx(true);
+    try {
+      const ok = await db.insert('savings_transactions', {
+        account_id: account.id,
+        goal_id: txForm.goal_id || null,
+        tx_date: txForm.tx_date || t,
+        type: txModal,
+        amount: amt,
+        note: txForm.note || null,
+      });
+      if (ok) {
+        setTxModal(null);
+        setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' });
+        toast(txModal === 'deposit' ? 'Deposit recorded' : 'Withdrawal recorded', { tone: 'success' });
+      }
+    } finally {
+      setSavingTx(false);
+    }
   }
 
   async function saveGoal(e: React.FormEvent) {
     e.preventDefault();
-    if (!editGoal?.name?.trim()) return;
-    const payload = {
-      name: editGoal.name.trim(),
-      kind: editGoal.kind || 'other',
-      target_amount: editGoal.target_amount ? Number(editGoal.target_amount) : null,
-      target_date: editGoal.target_date || null,
-      is_alternative: !!editGoal.is_alternative,
-      notes: editGoal.notes || null,
-    };
-    if (editGoal.id) await db.update('financial_goals', editGoal.id, payload);
-    else await db.insert('financial_goals', payload);
-    setEditGoal(null);
-    toast(editGoal.id ? 'Financial goal updated' : 'Financial goal added', { tone: 'success' });
+    if (!editGoal?.name?.trim() || savingFinGoal) return;
+    setSavingFinGoal(true);
+    try {
+      const payload = {
+        name: editGoal.name.trim(),
+        kind: editGoal.kind || 'other',
+        target_amount: editGoal.target_amount ? Number(editGoal.target_amount) : null,
+        target_date: editGoal.target_date || null,
+        is_alternative: !!editGoal.is_alternative,
+        notes: editGoal.notes || null,
+      };
+      const ok = editGoal.id ? await db.update('financial_goals', editGoal.id, payload) : await db.insert('financial_goals', payload);
+      if (ok) {
+        setEditGoal(null);
+        toast(editGoal.id ? 'Financial goal updated' : 'Financial goal added', { tone: 'success' });
+      }
+    } finally {
+      setSavingFinGoal(false);
+    }
   }
 
   return (

@@ -170,7 +170,7 @@ export async function commit(rawOps: BatchOp[], opts: { silent?: boolean } = {})
   } catch (e) {
     appStore.set((st) => ({ ...st, data: snapshot, saving: st.saving - 1 }));
     if (e instanceof ApiError && e.status === 401) {
-      appStore.set((st) => ({ ...st, status: 'anon', user: null }));
+      appStore.set((st) => ({ ...st, status: 'anon', user: null, data: emptyData() }));
     }
     if (!opts.silent) toast(`Couldn't save: ${(e as Error).message}`, { tone: 'error' });
     return false;
@@ -197,6 +197,9 @@ export async function saveSettings(patch: Partial<Settings>) {
     appStore.set((st) => ({ ...st, user: r.user }));
   } catch (e) {
     appStore.set((st) => ({ ...st, user }));
+    if (e instanceof ApiError && e.status === 401) {
+      appStore.set((st) => ({ ...st, status: 'anon', user: null, data: emptyData() }));
+    }
     toast(`Couldn't save settings: ${(e as Error).message}`, { tone: 'error' });
   }
 }
@@ -207,6 +210,9 @@ export async function saveName(name: string) {
     appStore.set((st) => ({ ...st, user: r.user }));
     toast('Profile updated', { tone: 'success' });
   } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      appStore.set((st) => ({ ...st, status: 'anon', user: null, data: emptyData() }));
+    }
     toast((e as Error).message, { tone: 'error' });
   }
 }

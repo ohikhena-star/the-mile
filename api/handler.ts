@@ -10,7 +10,14 @@ export default async function handler(req: IncomingMessage & { body?: any }, res
     const chunks: Buffer[] = [];
     for await (const c of req) chunks.push(c as Buffer);
     const raw = Buffer.concat(chunks).toString();
-    body = raw ? JSON.parse(raw) : undefined;
+    try {
+      body = raw ? JSON.parse(raw) : undefined;
+    } catch {
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ error: 'Invalid JSON body' }));
+      return;
+    }
   }
   const result = await handle({
     method: req.method ?? 'GET',

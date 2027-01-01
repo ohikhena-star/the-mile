@@ -101,7 +101,7 @@ export async function saveReflection(
     goal_id: item?.goalId ?? null,
   };
   if (input.existingId) {
-    ops.push({ op: 'update', table: 'reflections', id: input.existingId, data: { answers: input.answers, note: row.note, kind: row.kind } });
+    ops.push({ op: 'update', table: 'reflections', id: input.existingId, data: { title: row.title, answers: input.answers, note: row.note, kind: row.kind } });
   } else {
     ops.push({ op: 'insert', table: 'reflections', data: row });
     const meta = reflectionKind(input.kind);

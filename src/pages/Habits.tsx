@@ -16,6 +16,7 @@ export function Habits() {
   const [selectedId, setSelectedId] = useState<string>('');
   const [monthCursor, setMonthCursor] = useState(Number(t.slice(5, 7)));
   const [modal, setModal] = useState(false);
+  const [savingHabit, setSavingHabit] = useState(false);
   const [form, setForm] = useState({ name: '', icon: '✨', category: 'personal', start_date: t, target_days: [0, 1, 2, 3, 4, 5, 6] as number[] });
 
   const habits = useMemo(() => data.habits.filter((h) => !h.archived).sort((a, b) => a.sort - b.sort), [data.habits]);
@@ -37,19 +38,25 @@ export function Habits() {
 
   async function createHabit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim()) return;
-    const row = await db.insert('habits', {
-      name: form.name.trim(),
-      icon: form.icon || '•',
-      category: form.category,
-      start_date: form.start_date || t,
-      target_days: form.target_days,
-    });
-    if (row) {
-      setSelectedId(row.id);
-      toast('Habit created', { tone: 'success' });
+    if (!form.name.trim() || savingHabit) return;
+    setSavingHabit(true);
+    try {
+      const row = await db.insert('habits', {
+        name: form.name.trim(),
+        icon: form.icon || '•',
+        category: form.category,
+        start_date: form.start_date || t,
+        target_days: form.target_days,
+      });
+      if (row) {
+        setSelectedId(row.id);
+        setForm({ name: '', icon: '✨', category: 'personal', start_date: t, target_days: [0, 1, 2, 3, 4, 5, 6] });
+        toast('Habit created', { tone: 'success' });
+        setModal(false);
+      }
+    } finally {
+      setSavingHabit(false);
     }
-    setModal(false);
   }
 
   return (

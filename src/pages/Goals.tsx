@@ -23,6 +23,8 @@ export function Goals() {
   const [newMilestoneQuarter, setNewMilestoneQuarter] = useState('');
   const [newMonthly, setNewMonthly] = useState({ month: Number(today().slice(5, 7)), title: '', goal_id: '' });
   const [editBook, setEditBook] = useState<Partial<Row> | null>(null);
+  const [savingGoal, setSavingGoal] = useState(false);
+  const [savingBook, setSavingBook] = useState(false);
 
   const quarters = useMemo(() => [...data.quarters].sort((a, b) => a.quarter - b.quarter), [data.quarters]);
 
@@ -50,46 +52,54 @@ export function Goals() {
 
   async function saveGoal(e: React.FormEvent) {
     e.preventDefault();
-    if (!editGoal?.title?.trim()) return;
-    const payload = {
-      title: editGoal.title.trim(),
-      description: editGoal.description ?? null,
-      category: editGoal.category ?? 'business',
-      start_date: editGoal.start_date || '2027-01-01',
-      target_date: editGoal.target_date || '2027-12-31',
-      priority: editGoal.priority ?? 'medium',
-      status: editGoal.status ?? 'active',
-      progress_mode: editGoal.progress_mode ?? 'manual',
-      progress: Number(editGoal.progress ?? 0),
-      notes: editGoal.notes ?? null,
-      reflection: editGoal.reflection ?? null,
-      parent_id: editGoal.parent_id || null,
-    };
-    if (editGoal.id) {
-      await db.update('goals', editGoal.id, payload);
-      toast('Goal updated', { tone: 'success' });
-    } else {
-      await db.insert('goals', payload);
-      toast('Goal created', { tone: 'success' });
+    if (!editGoal?.title?.trim() || savingGoal) return;
+    setSavingGoal(true);
+    try {
+      const payload = {
+        title: editGoal.title.trim(),
+        description: editGoal.description ?? null,
+        category: editGoal.category ?? 'business',
+        start_date: editGoal.start_date || '2027-01-01',
+        target_date: editGoal.target_date || '2027-12-31',
+        priority: editGoal.priority ?? 'medium',
+        status: editGoal.status ?? 'active',
+        progress_mode: editGoal.progress_mode ?? 'manual',
+        progress: Number(editGoal.progress ?? 0),
+        notes: editGoal.notes ?? null,
+        reflection: editGoal.reflection ?? null,
+        parent_id: editGoal.parent_id || null,
+      };
+      const ok = editGoal.id ? await db.update('goals', editGoal.id, payload) : await db.insert('goals', payload);
+      if (ok) {
+        toast(editGoal.id ? 'Goal updated' : 'Goal created', { tone: 'success' });
+        setEditGoal(null);
+      }
+    } finally {
+      setSavingGoal(false);
     }
-    setEditGoal(null);
   }
 
   async function saveBook(e: React.FormEvent) {
     e.preventDefault();
-    if (!editBook?.title?.trim()) return;
-    const payload = {
-      title: editBook.title.trim(),
-      author: editBook.author ?? null,
-      total_pages: editBook.total_pages ? Number(editBook.total_pages) : null,
-      current_page: Number(editBook.current_page ?? 0),
-      status: editBook.status ?? 'to_read',
-      notes: editBook.notes ?? null,
-    };
-    if (editBook.id) await db.update('books', editBook.id, payload);
-    else await db.insert('books', payload);
-    setEditBook(null);
-    toast('Book saved', { tone: 'success' });
+    if (!editBook?.title?.trim() || savingBook) return;
+    setSavingBook(true);
+    try {
+      const payload = {
+        title: editBook.title.trim(),
+        author: editBook.author ?? null,
+        total_pages: editBook.total_pages ? Number(editBook.total_pages) : null,
+        current_page: Number(editBook.current_page ?? 0),
+        status: editBook.status ?? 'to_read',
+        notes: editBook.notes ?? null,
+      };
+      const ok = editBook.id ? await db.update('books', editBook.id, payload) : await db.insert('books', payload);
+      if (ok) {
+        setEditBook(null);
+        toast('Book saved', { tone: 'success' });
+      }
+    } finally {
+      setSavingBook(false);
+    }
   }
 
   return (
@@ -547,8 +557,8 @@ export function Goals() {
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
-              <button type="button" onClick={() => setEditGoal(null)} className="btn-secondary">Cancel</button>
-              <button type="submit" className="btn-primary">Save goal</button>
+              <button type="button" onClick={() => setEditGoal(null)} className="btn-secondary" disabled={savingGoal}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingGoal}>{savingGoal ? 'Saving…' : 'Save goal'}</button>
             </div>
           </form>
         )}
@@ -591,8 +601,8 @@ export function Goals() {
               <textarea rows={3} className="field resize-none" value={editBook.notes ?? ''} onChange={(e) => setEditBook({ ...editBook, notes: e.target.value })} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditBook(null)} className="btn-secondary">Cancel</button>
-              <button type="submit" className="btn-primary">Save</button>
+              <button type="button" onClick={() => setEditBook(null)} className="btn-secondary" disabled={savingBook}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingBook}>{savingBook ? 'Saving…' : 'Save'}</button>
             </div>
           </form>
         )}

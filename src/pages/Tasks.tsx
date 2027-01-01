@@ -22,22 +22,28 @@ export function Tasks() {
   const [prio, setPrio] = useState('all');
   const [status, setStatus] = useState('all');
   const [quickTitle, setQuickTitle] = useState('');
+  const [addingQuick, setAddingQuick] = useState(false);
 
   const t = today();
 
   async function addQuick(e: React.FormEvent) {
     e.preventDefault();
-    if (!quickTitle.trim()) return;
-    const row = await db.insert('tasks', {
-      title: quickTitle.trim(),
-      category: cat !== 'all' ? cat : 'personal',
-      priority: prio !== 'all' ? prio : 'medium',
-      due_date: tab === 'upcoming' ? addDaysStr(t, 1) : t,
-      status: 'not_started',
-    });
-    if (row) {
-      setQuickTitle('');
-      toast('Task added', { tone: 'success' });
+    if (!quickTitle.trim() || addingQuick) return;
+    setAddingQuick(true);
+    try {
+      const row = await db.insert('tasks', {
+        title: quickTitle.trim(),
+        category: cat !== 'all' ? cat : 'personal',
+        priority: prio !== 'all' ? prio : 'medium',
+        due_date: tab === 'upcoming' ? addDaysStr(t, 1) : t,
+        status: 'not_started',
+      });
+      if (row) {
+        setQuickTitle('');
+        toast('Task added', { tone: 'success' });
+      }
+    } finally {
+      setAddingQuick(false);
     }
   }
   const todayList = useMemo(() => agenda(data, t, t), [data, t]);

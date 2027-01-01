@@ -138,7 +138,12 @@ const withRow = (q: Query, table: string): Query => ({
 });
 
 function publicUser(u: any) {
-  return { id: u.id, email: u.email, name: u.name, settings: typeof u.settings === 'string' ? JSON.parse(u.settings) : u.settings };
+  const settings = typeof u.settings === 'string' ? JSON.parse(u.settings) : u.settings;
+  if (settings && typeof settings === 'object' && '__reset' in settings) {
+    const { __reset: _, ...clean } = settings;
+    return { id: u.id, email: u.email, name: u.name, settings: clean };
+  }
+  return { id: u.id, email: u.email, name: u.name, settings };
 }
 
 async function currentUser(db: Db, req: ApiRequest) {
