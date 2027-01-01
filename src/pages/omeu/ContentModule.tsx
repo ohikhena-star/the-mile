@@ -1,86 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Loader2, Plus, RefreshCw, Trash2, Unlink, Video } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Loader2, Plus, Trash2, Video } from 'lucide-react';
 import { Badge, EmptyState, Modal, ProgressBar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { CONTENT_FORMATS, CONTENT_STATUSES, PLATFORMS, label } from '@/lib/constants';
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
-import { api } from '@/lib/api';
-import { db, refresh, saveSettings, toast, useData, useSettings } from '@/lib/store';
+import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import type { Row } from '@/lib/types';
-
-type SocialProvider = 'youtube' | 'instagram';
-type SocialInfo = { configured: boolean; connected: boolean; accountName: string | null; lastSyncedAt: string | null; callbackUrl: string };
 
 export function ContentModule() {
   const data = useData();
   const settings = useSettings();
-  const [params, setParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState('all');
   const [editor, setEditor] = useState<Partial<Row> | null>(null);
   const [targetModal, setTargetModal] = useState<{ reels: string; carousels: string } | null>(null);
   const [savingTargets, setSavingTargets] = useState(false);
-  const [social, setSocial] = useState<Record<SocialProvider, SocialInfo> | null>(null);
-  const [syncing, setSyncing] = useState(false);
-  const [connecting, setConnecting] = useState<SocialProvider | null>(null);
-
-  async function loadSocial() {
-    try {
-      const res = await api.socialStatus();
-      setSocial(res.providers);
-    } catch {
-      /* ignore */
-    }
-  }
-
-  useEffect(() => {
-    loadSocial();
-    const socialState = params.get('social');
-    if (socialState === 'connected') {
-      const prov = params.get('provider');
-      toast(`${prov === 'youtube' ? 'YouTube' : 'Instagram'} connected!`, { tone: 'success' });
-      const next = new URLSearchParams(params);
-      next.delete('social');
-      next.delete('provider');
-      setParams(next, { replace: true });
-      refresh();
-    } else if (socialState === 'error') {
-      toast(params.get('message') || 'Could not connect social account', { tone: 'error' });
-      const next = new URLSearchParams(params);
-      next.delete('social');
-      next.delete('message');
-      setParams(next, { replace: true });
-    }
-  }, []);
-
-  async function connectProvider(provider: SocialProvider) {
-    setConnecting(provider);
-    try {
-      const res = await api.socialConnect(provider);
-      window.location.href = res.url;
-    } catch (err: any) {
-      toast(err?.message || 'Unable to start connection', { tone: 'error' });
-      setConnecting(null);
-    }
-  }
-
-  async function runSync(provider?: SocialProvider) {
-    setSyncing(true);
-    try {
-      const res = await api.socialSync(provider);
-      const errMsgs = Object.values(res.errors ?? {});
-      if (errMsgs.length > 0) {
-        toast(errMsgs[0], { tone: 'error' });
-      } else {
-        toast(`Synced ${res.synced} post${res.synced === 1 ? '' : 's'} & metrics`, { tone: 'success' });
-      }
-      await Promise.all([loadSocial(), refresh()]);
-    } catch (err: any) {
-      toast(err?.message || 'Sync failed', { tone: 'error' });
-    } finally {
-      setSyncing(false);
-    }
-  }
 
   const wStart = weekStart(today());
   const wEnd = addDaysStr(wStart, 6);
@@ -155,65 +88,6 @@ export function ContentModule() {
           </div>
         </div>
       </div>
-
-      {/* Social Auto-Sync */}
-      {social && (
-        <div className="card p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Auto-sync YouTube</h3>
-              <p className="text-[11px] text-sub">Connect YouTube to pull published videos, views, and engagement automatically.</p>
-            </div>
-            {social.youtube.connected && (
-              <button type="button" onClick={() => runSync('youtube')} disabled={syncing} className="btn-primary text-xs shrink-0">
-                {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                {syncing ? 'Syncing…' : 'Sync now'}
-              </button>
-            )}
-          </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-line/70">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-ink truncate">
-                YouTube
-                {social.youtube.connected && social.youtube.accountName ? ` · ${social.youtube.accountName}` : ''}
-              </p>
-              <p className="text-[11px] text-sub truncate">
-                {social.youtube.connected
-                  ? social.youtube.lastSyncedAt
-                    ? `Synced ${fmtDate(social.youtube.lastSyncedAt.slice(0, 10), 'd MMM')}`
-                    : 'Connected · Ready to sync'
-                  : social.youtube.configured
-                    ? 'Not connected'
-                    : 'Needs GOOGLE_CLIENT_ID/SECRET in Vercel'}
-              </p>
-            </div>
-            {social.youtube.connected ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  await api.socialDisconnect('youtube');
-                  toast('YouTube disconnected');
-                  loadSocial();
-                }}
-                className="btn-ghost text-xs text-sub hover:text-rose-500 shrink-0"
-                title="Disconnect YouTube"
-              >
-                <Unlink className="w-3.5 h-3.5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={connecting === 'youtube'}
-                onClick={() => connectProvider('youtube')}
-                className="btn-secondary text-xs shrink-0"
-              >
-                {connecting === 'youtube' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Connect
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
