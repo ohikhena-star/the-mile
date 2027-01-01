@@ -350,7 +350,9 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       return json(200, { row: parseJsonCol(rows[0].row) });
     }
     if (method === 'DELETE' && id) {
-      await db.query(buildDelete(table, id, uid).text, buildDelete(table, id, uid).params);
+      const q = buildDelete(table, id, uid);
+      const rows = await db.query<{ id: string }>(`${q.text} returning id`, q.params);
+      if (!rows[0]) throw new HttpError(404, 'Record not found');
       return json(200, { ok: true });
     }
   }
