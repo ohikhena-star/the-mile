@@ -82,7 +82,7 @@ export function Select({
           <div
             ref={menuRef}
             style={{ top: pos.top, left: pos.left, minWidth: pos.width }}
-            className="fixed z-[100] max-h-60 overflow-y-auto rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5"
+            className="fixed z-[100] max-h-60 overflow-y-auto no-scrollbar rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5"
           >
             {options.map((o) => {
               const active = o.value === value;
