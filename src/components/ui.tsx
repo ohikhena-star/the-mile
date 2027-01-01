@@ -131,16 +131,44 @@ export function Tabs<T extends string>({
   onChange: (v: T) => void;
   options: { value: T; label: string; count?: number }[];
 }) {
-  const cols = options.length === 1 ? 'grid-cols-1' : options.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
-  const multiRow = options.length > 3;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  function syncArrows() {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }
+
+  useEffect(() => {
+    syncArrows();
+    window.addEventListener('resize', syncArrows);
+    return () => window.removeEventListener('resize', syncArrows);
+  }, [options.length]);
+
+  function nudge(dir: -1 | 1) {
+    scrollerRef.current?.scrollBy({ left: dir * 140, behavior: 'smooth' });
+  }
 
   return (
-    <div
-      className={`w-full sm:w-auto sm:inline-grid ${
-        multiRow ? 'rounded-2xl' : 'rounded-full'
-      } sm:rounded-2xl bg-muted/90 border border-line/60 p-1`}
-    >
-      <div className={`grid ${cols} sm:flex sm:flex-wrap items-center gap-1`}>
+    <div className="inline-flex items-center max-w-full rounded-full bg-muted/90 border border-line/60 p-1">
+      {canLeft && (
+        <button
+          type="button"
+          onClick={() => nudge(-1)}
+          aria-label="Scroll tabs left"
+          className="w-6 h-6 rounded-full bg-surface text-ink shadow-sm flex items-center justify-center shrink-0 mr-0.5 hover:bg-canvas transition"
+        >
+          <Icon icon="solar:alt-arrow-left-linear" className="w-3.5 h-3.5" />
+        </button>
+      )}
+      <div
+        ref={scrollerRef}
+        onScroll={syncArrows}
+        className="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar whitespace-nowrap min-w-0 flex-1"
+      >
         {options.map((o) => {
           const active = o.value === value;
           return (
@@ -148,13 +176,13 @@ export function Tabs<T extends string>({
               key={o.value}
               type="button"
               onClick={() => onChange(o.value)}
-              className={`px-2 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-medium transition flex items-center justify-center gap-1 whitespace-nowrap min-w-0 ${
+              className={`px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-medium transition flex items-center gap-1 sm:gap-1.5 shrink-0 ${
                 active ? 'bg-ink text-surface shadow-sm' : 'text-sub hover:text-ink'
               }`}
             >
               <span>{o.label}</span>
               {o.count !== undefined && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full shrink-0 ${active ? 'bg-surface/20 text-surface' : 'bg-surface text-sub'}`}>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-surface/20 text-surface' : 'bg-surface text-sub'}`}>
                   {o.count}
                 </span>
               )}
@@ -162,6 +190,16 @@ export function Tabs<T extends string>({
           );
         })}
       </div>
+      {canRight && (
+        <button
+          type="button"
+          onClick={() => nudge(1)}
+          aria-label="Scroll tabs right"
+          className="w-6 h-6 rounded-full bg-surface text-ink shadow-sm flex items-center justify-center shrink-0 ml-0.5 hover:bg-canvas transition"
+        >
+          <Icon icon="solar:alt-arrow-right-linear" className="w-3.5 h-3.5" />
+        </button>
+      )}
     </div>
   );
 }

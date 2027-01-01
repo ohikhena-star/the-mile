@@ -482,7 +482,7 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       if (!accId) {
         accId = randomUUID();
         queries.push({
-          text: `insert into financial_accounts (id, user_id, name, currency, is_primary) values ($1, $2, 'Primary account', 'NGN', true)`,
+          text: `insert into financial_accounts (id, user_id, name, kind) values ($1, $2, 'Primary account', 'savings')`,
           params: [accId, uid],
         });
       }
@@ -541,8 +541,8 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       }
 
       queries.push({
-        text: `insert into habits (id, user_id, name, icon, category, target_days, start_date, active, is_demo)
-               values ($1, $2, 'Daily deep work block (60m)', '🎯', 'business', '[1,2,3,4,5]'::jsonb, $3::date, true, true)`,
+        text: `insert into habits (id, user_id, name, icon, category, target_days, start_date, archived, is_demo)
+               values ($1, $2, 'Daily deep work block (60m)', '🎯', 'business', '[1,2,3,4,5]'::jsonb, $3::date, false, true)`,
         params: [randomUUID(), uid, d0],
       });
 
