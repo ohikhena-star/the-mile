@@ -3,15 +3,16 @@ import { Flame, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Badge, CheckCircle, Modal, PageHeader, ProgressBar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
-import { CATEGORIES, catMeta } from '@/lib/constants';
+import { getCategories, catMeta } from '@/lib/constants';
 import { MONTHS, addDaysStr, daysInMonthOf, fmtDate, monthRange, rangeDays, today, weekStart } from '@/lib/dates';
 import { habitLogMap, habitScheduled, habitStreaks, habitStats } from '@/lib/stats';
-import { db, toast, useData } from '@/lib/store';
+import { db, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
 import type { Row } from '@/lib/types';
 
 export function Habits() {
   const data = useData();
+  const settings = useSettings();
   const t = today();
   const [selectedId, setSelectedId] = useState<string>('');
   const [monthCursor, setMonthCursor] = useState(Number(t.slice(5, 7)));
@@ -291,7 +292,7 @@ export function Habits() {
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="label">Category</label>
-              <Select value={form.category} onChange={(v) => setForm({ ...form, category: v })} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+              <Select value={form.category} onChange={(v) => setForm({ ...form, category: v })} options={getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))} />
             </div>
             <div>
               <label className="label">Start date</label>

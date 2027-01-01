@@ -6,7 +6,7 @@ import { WeekStrip } from '@/components/WeekStrip';
 import { Select } from '@/components/Select';
 import { DateField, TimeField } from '@/components/DateTimePickers';
 import { Badge, Modal, PageHeader, Tabs } from '@/components/ui';
-import { CATEGORIES, catMeta } from '@/lib/constants';
+import { catMeta, getCategories } from '@/lib/constants';
 import {
   MONTHS,
   WEEKDAYS_SHORT,
@@ -631,7 +631,7 @@ export function CalendarPage() {
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="label">Category</label>
-              <Select value={evForm.category} onChange={(v) => setEvForm({ ...evForm, category: v })} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+              <Select value={evForm.category} onChange={(v) => setEvForm({ ...evForm, category: v })} options={getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))} />
             </div>
             <div>
               <label className="label">Date</label>

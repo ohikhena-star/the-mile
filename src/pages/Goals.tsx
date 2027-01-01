@@ -4,10 +4,10 @@ import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Target, Trash2 }
 import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, ProgressBar, Tabs } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
-import { BOOK_STATUSES, GOAL_CATEGORIES, GOAL_STATUSES, PRIORITIES, PROGRESS_MODES, catMeta, label } from '@/lib/constants';
+import { BOOK_STATUSES, CATEGORIES, CATEGORY_SWATCHES, GOAL_STATUSES, PRIORITIES, PROGRESS_MODES, catMeta, getGoalCategories, label, type CategoryDef } from '@/lib/constants';
 import { fmtDate, MONTHS, today } from '@/lib/dates';
 import { goalMilestones, goalProgress } from '@/lib/stats';
-import { db, toast, useData, useSettings } from '@/lib/store';
+import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
 import type { Row } from '@/lib/types';
 
@@ -25,6 +25,16 @@ export function Goals() {
   const [editBook, setEditBook] = useState<Partial<Row> | null>(null);
   const [savingGoal, setSavingGoal] = useState(false);
   const [savingBook, setSavingBook] = useState(false);
+  const [catModal, setCatModal] = useState(false);
+  const [catDraft, setCatDraft] = useState<{ value?: string; label: string; color: string; bg: string; isGoal: boolean }>({
+    label: '',
+    color: CATEGORY_SWATCHES[0].color,
+    bg: CATEGORY_SWATCHES[0].bg,
+    isGoal: true,
+  });
+  const [savingCat, setSavingCat] = useState(false);
+
+  const goalCategories = useMemo(() => getGoalCategories(settings?.customCategories), [settings?.customCategories]);
 
   const quarters = useMemo(() => [...data.quarters].sort((a, b) => a.quarter - b.quarter), [data.quarters]);
 
@@ -143,7 +153,7 @@ export function Goals() {
               value={catFilter}
               onChange={setCatFilter}
               className="text-xs sm:text-sm sm:min-w-[160px]"
-              options={[{ value: 'all', label: 'All categories' }, ...GOAL_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))]}
+              options={[{ value: 'all', label: 'All categories' }, ...goalCategories.map((c) => ({ value: c.value, label: c.label }))]}
             />
             <Select
               value={statusFilter}
@@ -151,6 +161,16 @@ export function Goals() {
               className="text-xs sm:text-sm sm:min-w-[160px]"
               options={[{ value: 'open', label: 'Active & paused' }, { value: 'all', label: 'All statuses' }, ...GOAL_STATUSES]}
             />
+            <button
+              type="button"
+              onClick={() => {
+                setCatDraft({ label: '', color: CATEGORY_SWATCHES[0].color, bg: CATEGORY_SWATCHES[0].bg, isGoal: true });
+                setCatModal(true);
+              }}
+              className="btn-secondary text-xs sm:text-sm col-span-2 sm:col-span-1 sm:ml-auto"
+            >
+              <Plus className="w-3.5 h-3.5" /> Categories
+            </button>
           </div>
 
           {goals.length === 0 ? (
@@ -531,7 +551,7 @@ export function Goals() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
                 <label className="label">Category</label>
-                <Select value={editGoal.category ?? 'business'} onChange={(v) => setEditGoal({ ...editGoal, category: v })} options={GOAL_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+                <Select value={editGoal.category ?? 'business'} onChange={(v) => setEditGoal({ ...editGoal, category: v })} options={goalCategories.map((c) => ({ value: c.value, label: c.label }))} />
               </div>
               <div>
                 <label className="label">Priority</label>
@@ -612,6 +632,132 @@ export function Goals() {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* ---------------- Manage Categories Modal ---------------- */}
+      <Modal open={catModal} onClose={() => setCatModal(false)} title="Goal categories" wide>
+        <div className="space-y-4">
+          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+            {goalCategories.map((c) => {
+              const isBuiltIn = CATEGORIES.some((b) => b.value === c.value);
+              const isCustomized = (settings?.customCategories ?? []).some((x) => x.value === c.value);
+              return (
+                <div key={c.value} className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-panel/60 px-3 py-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                    <span className="text-sm text-ink truncate">{c.label}</span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setCatDraft({ value: c.value, label: c.label, color: c.color, bg: c.bg, isGoal: c.isGoal !== false })}
+                      className="btn-ghost p-1.5 text-xs"
+                      title="Edit category"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    {(!isBuiltIn || isCustomized) && (
+                      <button
+                        type="button"
+                        disabled={savingCat}
+                        onClick={async () => {
+                          setSavingCat(true);
+                          try {
+                            const next = (settings?.customCategories ?? []).filter((x) => x.value !== c.value);
+                            await saveSettings({ customCategories: next });
+                            if (catFilter === c.value && !isBuiltIn) setCatFilter('all');
+                            toast(isBuiltIn ? 'Reset to default' : 'Category removed');
+                          } catch {
+                            toast('Could not update categories', { tone: 'error' });
+                          } finally {
+                            setSavingCat(false);
+                          }
+                        }}
+                        className="btn-ghost p-1.5 text-xs text-muted hover:text-rose-400"
+                        title={isBuiltIn ? 'Reset to default' : 'Delete category'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const trimmed = catDraft.label.trim();
+              if (!trimmed || savingCat) return;
+              setSavingCat(true);
+              try {
+                const existing = settings?.customCategories ?? [];
+                const value =
+                  catDraft.value ||
+                  `${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'cat'}_${Date.now().toString(36).slice(-4)}`;
+                const entry: CategoryDef = { value, label: trimmed, color: catDraft.color, bg: catDraft.bg, isGoal: true };
+                const next = [...existing.filter((x) => x.value !== value), entry];
+                await saveSettings({ customCategories: next });
+                toast(catDraft.value ? 'Category updated' : 'Category added');
+                setCatDraft({ label: '', color: CATEGORY_SWATCHES[0].color, bg: CATEGORY_SWATCHES[0].bg, isGoal: true });
+              } catch {
+                toast('Could not save category', { tone: 'error' });
+              } finally {
+                setSavingCat(false);
+              }
+            }}
+            className="space-y-3 pt-2 border-t border-line/70"
+          >
+            <div className="text-xs font-medium text-muted">
+              {catDraft.value ? 'Edit category' : 'New category'}
+            </div>
+            <div>
+              <label className="label">Name</label>
+              <input
+                className="field"
+                required
+                value={catDraft.label}
+                onChange={(e) => setCatDraft({ ...catDraft, label: e.target.value })}
+                placeholder="e.g. Relationships, Travel, Faith"
+              />
+            </div>
+            <div>
+              <label className="label">Color</label>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_SWATCHES.map((s) => {
+                  const selected = catDraft.color === s.color;
+                  return (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => setCatDraft({ ...catDraft, color: s.color, bg: s.bg })}
+                      className={`w-7 h-7 rounded-full border-2 transition ${selected ? 'border-ink scale-110' : 'border-transparent opacity-80 hover:opacity-100'}`}
+                      style={{ backgroundColor: s.color }}
+                      title={s.label}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              {catDraft.value && (
+                <button
+                  type="button"
+                  onClick={() => setCatDraft({ label: '', color: CATEGORY_SWATCHES[0].color, bg: CATEGORY_SWATCHES[0].bg, isGoal: true })}
+                  className="btn-secondary"
+                  disabled={savingCat}
+                >
+                  Cancel edit
+                </button>
+              )}
+              <button type="submit" className="btn-primary" disabled={savingCat}>
+                {savingCat && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingCat ? 'Saving…' : catDraft.value ? 'Update category' : 'Add category'}
+              </button>
+            </div>
+          </form>
+        </div>
       </Modal>
     </div>
   );

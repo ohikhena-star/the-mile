@@ -3,22 +3,63 @@ export interface Option {
   label: string;
 }
 
-/** Category colours are neutral-leaning placeholders; easy to re-theme later. */
-export const CATEGORIES: (Option & { color: string; bg: string })[] = [
-  { value: 'business', label: 'Business', color: '#2f5bd3', bg: '#e8eefc' },
-  { value: 'content', label: 'Content', color: '#b0468f', bg: '#f8e9f3' },
-  { value: 'career', label: 'Career', color: '#4b5563', bg: '#eceef1' },
-  { value: 'finance', label: 'Finance', color: '#16845b', bg: '#e4f4ec' },
-  { value: 'fitness', label: 'Fitness', color: '#d1551f', bg: '#fcebe2' },
-  { value: 'spirituality', label: 'Spirituality', color: '#7a52c7', bg: '#efe9fa' },
-  { value: 'personal_development', label: 'Personal development', color: '#0f8aa0', bg: '#e2f3f6' },
-  { value: 'social', label: 'Social life', color: '#c28a12', bg: '#faf1dc' },
-  { value: 'reflection', label: 'Reflection', color: '#6b6b6b', bg: '#efefef' },
-  { value: 'personal', label: 'Personal', color: '#52525b', bg: '#efeff1' },
-];
-export const GOAL_CATEGORIES = CATEGORIES.filter((c) => !['content', 'reflection', 'personal'].includes(c.value));
+export interface CategoryDef extends Option {
+  color: string;
+  bg: string;
+  isGoal?: boolean;
+}
 
-export const catMeta = (v?: string | null) => CATEGORIES.find((c) => c.value === v) ?? CATEGORIES[CATEGORIES.length - 1];
+export const CATEGORY_SWATCHES: { label: string; color: string; bg: string }[] = [
+  { label: 'Blue', color: '#2f5bd3', bg: '#e8eefc' },
+  { label: 'Emerald', color: '#16845b', bg: '#e4f4ec' },
+  { label: 'Orange', color: '#d1551f', bg: '#fcebe2' },
+  { label: 'Purple', color: '#7a52c7', bg: '#efe9fa' },
+  { label: 'Teal', color: '#0f8aa0', bg: '#e2f3f6' },
+  { label: 'Amber', color: '#c28a12', bg: '#faf1dc' },
+  { label: 'Pink', color: '#b0468f', bg: '#f8e9f3' },
+  { label: 'Slate', color: '#4b5563', bg: '#eceef1' },
+];
+
+/** Category colours are neutral-leaning placeholders; easy to re-theme later. */
+export const CATEGORIES: CategoryDef[] = [
+  { value: 'business', label: 'Business', color: '#2f5bd3', bg: '#e8eefc', isGoal: true },
+  { value: 'content', label: 'Content', color: '#b0468f', bg: '#f8e9f3', isGoal: false },
+  { value: 'career', label: 'Career', color: '#4b5563', bg: '#eceef1', isGoal: true },
+  { value: 'finance', label: 'Finance', color: '#16845b', bg: '#e4f4ec', isGoal: true },
+  { value: 'fitness', label: 'Fitness', color: '#d1551f', bg: '#fcebe2', isGoal: true },
+  { value: 'spirituality', label: 'Spirituality', color: '#7a52c7', bg: '#efe9fa', isGoal: true },
+  { value: 'personal_development', label: 'Personal development', color: '#0f8aa0', bg: '#e2f3f6', isGoal: true },
+  { value: 'social', label: 'Social life', color: '#c28a12', bg: '#faf1dc', isGoal: true },
+  { value: 'reflection', label: 'Reflection', color: '#6b6b6b', bg: '#efefef', isGoal: false },
+  { value: 'personal', label: 'Personal', color: '#52525b', bg: '#efeff1', isGoal: false },
+];
+export const GOAL_CATEGORIES = CATEGORIES.filter((c) => c.isGoal !== false);
+
+let activeCustom: CategoryDef[] = [];
+export function setActiveCategories(custom?: CategoryDef[]) {
+  activeCustom = Array.isArray(custom) ? custom : [];
+}
+
+export function getCategories(custom: CategoryDef[] = activeCustom): CategoryDef[] {
+  const byVal = new Map<string, CategoryDef>();
+  for (const c of CATEGORIES) byVal.set(c.value, c);
+  for (const c of custom) {
+    if (c?.value && c?.label) {
+      const prev = byVal.get(c.value);
+      byVal.set(c.value, { ...prev, ...c, isGoal: c.isGoal ?? prev?.isGoal ?? true });
+    }
+  }
+  return [...byVal.values()];
+}
+
+export function getGoalCategories(custom: CategoryDef[] = activeCustom): CategoryDef[] {
+  return getCategories(custom).filter((c) => c.isGoal !== false);
+}
+
+export const catMeta = (v?: string | null) => {
+  const list = getCategories();
+  return list.find((c) => c.value === v) ?? list[list.length - 1];
+};
 
 export const PRIORITIES: Option[] = [
   { value: 'high', label: 'High' },

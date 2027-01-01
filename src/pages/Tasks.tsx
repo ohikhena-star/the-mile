@@ -4,16 +4,17 @@ import { ArrowUp, CalendarClock, CheckSquare, Loader2, Plus, Repeat, Search } fr
 import { AgendaRow } from '@/components/AgendaRow';
 import { Select } from '@/components/Select';
 import { Badge, CategoryPill, EmptyState, PageHeader, Tabs } from '@/components/ui';
-import { CATEGORIES, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
+import { getCategories, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { addDaysStr, fmtTime, today } from '@/lib/dates';
 import { agenda, fromTask, isOpen, missedRecurring, overdueTasks, unscheduledTasks } from '@/lib/items';
 import { rollOver } from '@/lib/actions';
 import { describeRule } from '@/lib/recurrence';
-import { db, toast, useData } from '@/lib/store';
+import { db, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
 
 export function Tasks() {
   const data = useData();
+  const settings = useSettings();
   const [params, setParams] = useSearchParams();
   const initialTab = (params.get('tab') as 'today' | 'upcoming' | 'overdue' | 'all' | 'recurring') || 'today';
   const [tab, setTab] = useState<'today' | 'upcoming' | 'overdue' | 'all' | 'recurring'>(initialTab);
@@ -134,7 +135,7 @@ export function Tasks() {
               value={cat}
               onChange={setCat}
               className="text-xs sm:text-sm sm:min-w-[140px]"
-              options={[{ value: 'all', label: 'Category' }, ...CATEGORIES.map((c) => ({ value: c.value, label: c.label }))]}
+              options={[{ value: 'all', label: 'Category' }, ...getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))]}
             />
             <Select
               value={prio}

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { api, ApiError } from './api';
+import { setActiveCategories } from './constants';
 import { TABLES, type BatchOp, type Data, type Row, type Settings, type TableName, type User } from './types';
 import { nowIso, uid } from './dates';
 
@@ -89,16 +90,19 @@ export async function loadSession() {
 
 export async function refresh() {
   const b = await api.bootstrap();
+  setActiveCategories(b.user?.settings?.customCategories);
   appStore.set((st) => ({ ...st, status: 'ready', user: b.user, data: normalise(b.data) }));
 }
 
 export function signedIn(user: User) {
+  setActiveCategories(user?.settings?.customCategories);
   appStore.set((st) => ({ ...st, user }));
   return refresh();
 }
 
 export async function signOut() {
   await api.logout().catch(() => undefined);
+  setActiveCategories([]);
   appStore.set({ status: 'anon', needsSetup: false, user: null, data: emptyData(), saving: 0 });
 }
 
@@ -191,11 +195,14 @@ export async function saveSettings(patch: Partial<Settings>) {
   const user = appStore.get().user;
   if (!user) return;
   const settings = { ...user.settings, ...patch };
+  setActiveCategories(settings.customCategories);
   appStore.set((st) => ({ ...st, user: { ...user, settings } }));
   try {
     const r = await api.updateProfile({ settings });
+    setActiveCategories(r.user?.settings?.customCategories);
     appStore.set((st) => ({ ...st, user: r.user }));
   } catch (e) {
+    setActiveCategories(user.settings?.customCategories);
     appStore.set((st) => ({ ...st, user }));
     if (e instanceof ApiError && e.status === 401) {
       appStore.set((st) => ({ ...st, status: 'anon', user: null, data: emptyData() }));

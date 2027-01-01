@@ -3,13 +3,13 @@ import { Calendar, Check, Copy, Edit3, ExternalLink, MessageSquarePlus, Plus, Re
 import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
 import { Select } from './Select';
 import { DateField, TimeField } from './DateTimePickers';
-import { CATEGORIES, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
+import { getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
 import { findItem, subtasksOf } from '@/lib/items';
 import { duplicateTask, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
 import { REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
 import { describeRule, FREQ_LABEL, type Freq } from '@/lib/recurrence';
-import { db, toast, useData } from '@/lib/store';
+import { db, toast, useData, useSettings } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 import type { Row, TaskStatus } from '@/lib/types';
 
@@ -19,6 +19,7 @@ import type { Row, TaskStatus } from '@/lib/types';
 export function QuickAddModal() {
   const defaults = useUi((s) => s.quickAdd);
   const data = useData();
+  const settings = useSettings();
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('personal');
@@ -107,7 +108,7 @@ export function QuickAddModal() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Category</label>
-            <Select value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+            <Select value={category} onChange={setCategory} options={getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))} />
           </div>
           <div>
             <label className="label">Priority</label>
@@ -196,6 +197,7 @@ export function QuickAddModal() {
 export function TaskEditorModal() {
   const task = useUi((s) => s.editTask);
   const data = useData();
+  const settings = useSettings();
   const [form, setForm] = useState<Record<string, any>>({});
   const [linkInput, setLinkInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -261,7 +263,7 @@ export function TaskEditorModal() {
         <div className="grid grid-cols-3 gap-2.5">
           <div>
             <label className="label">Category</label>
-            <Select value={form.category ?? 'personal'} onChange={(v) => setForm({ ...form, category: v })} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+            <Select value={form.category ?? 'personal'} onChange={(v) => setForm({ ...form, category: v })} options={getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))} />
           </div>
           <div>
             <label className="label">Priority</label>
