@@ -31,9 +31,11 @@ async function createNeon(url: string): Promise<Db> {
 
 async function createPg(url: string): Promise<Db> {
   const { Pool } = await import('pg');
+  const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
+  const cleanUrl = url.replace(/([?&])sslmode=[^&]*(&?)/gi, (_, p1, p2) => (p2 ? p1 : '')).replace(/[?&]$/, '');
   const pool = new Pool({
-    connectionString: url,
-    ssl: url.includes('localhost') || url.includes('127.0.0.1') ? false : { rejectUnauthorized: false },
+    connectionString: cleanUrl,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
   });
   return {
     kind: 'neon',
