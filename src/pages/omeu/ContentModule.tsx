@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Loader2, Plus, Trash2, Video } from 'lucide-react';
 import { Badge, EmptyState, Modal, ProgressBar } from '@/components/ui';
+import { Select } from '@/components/Select';
 import { CONTENT_FORMATS, CONTENT_STATUSES, PLATFORMS, label } from '@/lib/constants';
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
 import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
@@ -90,10 +91,12 @@ export function ContentModule() {
 
       {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <select className="field w-auto" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">All statuses ({data.content_items.length})</option>
-          {CONTENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-        </select>
+        <Select
+          value={statusFilter}
+          onChange={setStatusFilter}
+          className="w-auto min-w-[170px]"
+          options={[{ value: 'all', label: `All statuses (${data.content_items.length})` }, ...CONTENT_STATUSES]}
+        />
         <button
           type="button"
           onClick={() => setEditor({ format: 'reel', status: 'idea', platforms: ['Instagram'] })}
