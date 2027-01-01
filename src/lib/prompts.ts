@@ -132,7 +132,7 @@ export const JOURNAL_KINDS = [
     prompts: [
       { key: 'accomplished', label: 'What did I accomplish this month?' },
       { key: 'goals', label: 'Did I achieve my monthly goals?' },
-      { key: 'omeu', label: 'How did Omeu HQ perform?' },
+      { key: 'omeu', label: 'How did your business perform?' },
       { key: 'saved', label: 'How much did I save?' },
       { key: 'habits', label: 'How consistent was I with my habits?' },
       { key: 'learned', label: 'What did I learn?' },
@@ -143,7 +143,7 @@ export const JOURNAL_KINDS = [
     value: 'quarterly',
     label: 'Quarterly review',
     prompts: [
-      { key: 'business', label: 'Business — how did Omeu HQ progress?' },
+      { key: 'business', label: 'Business — how did your business progress?' },
       { key: 'career', label: 'Career — how did I grow in my 9–5 role?' },
       { key: 'finances', label: 'Finances — savings, car fund and spending?' },
       { key: 'fitness', label: 'Fitness — how consistent was my gym routine?' },

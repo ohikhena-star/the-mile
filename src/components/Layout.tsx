@@ -18,7 +18,7 @@ const NAV = [
   { to: '/calendar', label: 'Calendar', icon: 'solar:calendar-bold-duotone' },
   { to: '/tasks', label: 'Tasks', icon: 'solar:checklist-minimalistic-bold-duotone' },
   { to: '/habits', label: 'Habits', icon: 'solar:flame-bold-duotone' },
-  { to: '/omeu', label: 'Omeu HQ', icon: 'solar:case-bold-duotone' },
+  { to: '/omeu', label: 'Business', icon: 'solar:case-bold-duotone' },
   { to: '/finance', label: 'Finance', icon: 'solar:wallet-bold-duotone' },
   { to: '/journal', label: 'Notes', icon: 'solar:book-2-bold-duotone' },
   { to: '/analytics', label: 'Analytics', icon: 'solar:chart-square-bold-duotone' },

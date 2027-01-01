@@ -150,7 +150,7 @@ export function computeNotifications(data: Data, settings: Settings): AppNotific
           id: `review:monthly:${monthPrefix}`,
           kind: 'review',
           title: 'Monthly review due',
-          detail: 'Reflect on your month and Omeu HQ progress',
+          detail: 'Reflect on your month and business progress',
           route: '/journal?kind=monthly',
         });
       }

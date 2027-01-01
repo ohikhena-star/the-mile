@@ -347,7 +347,7 @@ export function Settings() {
       {/* Schedule & Gym Modal */}
       <Modal open={panel === 'schedule'} onClose={() => setPanel(null)} title="2027 Schedule & Gym" wide>
         <div className="space-y-2">
-          <p className="text-xs text-sub mb-2">Edit your 9–5 block, cold DMs, Omeu HQ hour, weekend content, or gym days and times.</p>
+          <p className="text-xs text-sub mb-2">Edit your work blocks, outreach, business hours, content, or gym schedule.</p>
           {data.recurring_tasks.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 p-3 rounded-xl bg-canvas border border-line/60 text-xs">
               <div className="min-w-0">

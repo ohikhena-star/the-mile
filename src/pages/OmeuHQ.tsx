@@ -20,8 +20,8 @@ export function OmeuHQ() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Omeu HQ"
-        subtitle="Business workspace: content, sales CRM, grants, Product Clinics, networking, team & paid ads"
+        title="Business"
+        subtitle="Business workspace: content, sales CRM, grants, clinics, networking, team & paid ads"
       />
 
       <Tabs

@@ -53,9 +53,7 @@ export function AuthGate() {
       }
       setBusy(true);
       try {
-        const res = needsSetup
-          ? await api.setup({ name: name.trim(), email: email.trim(), password })
-          : await api.register({ name: name.trim(), email: email.trim(), password });
+        const res = await api.register({ name: name.trim(), email: email.trim(), password });
         await signedIn(res.user);
       } catch (e) {
         setErr((e as Error).message || 'Unable to create account.');
