@@ -31,7 +31,7 @@ export function OmeuHQ() {
           { value: 'sales', label: 'Sales & CRM' },
           { value: 'content', label: 'Content & Marketing' },
           { value: 'grants', label: 'Grants' },
-          { value: 'clinics', label: 'Product Clinics' },
+          { value: 'clinics', label: 'Events & Clinics' },
           { value: 'networking', label: 'Networking' },
           { value: 'team', label: 'Team Expansion' },
           { value: 'ads', label: 'Paid Ads' },

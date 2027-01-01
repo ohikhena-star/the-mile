@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, Calendar, Megaphone, Plus, Trash2, Users } from 'lucide-react';
+import { Award, Calendar, Loader2, Megaphone, Plus, Trash2, Users } from 'lucide-react';
 import { Badge, CheckCircle, EmptyState, Modal } from '@/components/ui';
 import {
   AD_PLATFORMS,
@@ -110,40 +110,123 @@ export function GrantsModule() {
   );
 }
 
-/* ==================== PRODUCT CLINICS ==================== */
+/* ==================== EVENTS & CLINICS ==================== */
 export function ClinicsModule() {
   const data = useData();
   const [selected, setSelected] = useState<Row | null>(null);
-  const clinics = [...data.product_clinics].sort((a, b) => a.number - b.number);
+  const [creating, setCreating] = useState<{ title: string; quarter: number; theme: string; event_date: string } | null>(null);
+  const [savingClinic, setSavingClinic] = useState(false);
+  const clinics = [...data.product_clinics].sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
   const active = selected ? data.product_clinics.find((c) => c.id === selected.id) ?? null : null;
+
+  async function createClinic(e: React.FormEvent) {
+    e.preventDefault();
+    if (!creating?.title.trim() || savingClinic) return;
+    setSavingClinic(true);
+    try {
+      const nextNum = clinics.reduce((m, c) => Math.max(m, Number(c.number ?? 0)), 0) + 1;
+      const row = await db.insert('product_clinics', {
+        number: nextNum,
+        quarter: creating.quarter,
+        title: creating.title.trim(),
+        theme: creating.theme.trim() || null,
+        event_date: creating.event_date || null,
+        status: 'planning',
+      });
+      if (row) {
+        toast('Event added', { tone: 'success' });
+        setCreating(null);
+      }
+    } finally {
+      setSavingClinic(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <div className="grid md:grid-cols-2 gap-4">
-        {clinics.map((c) => {
-          const tasks = data.tasks.filter((t) => t.project_id && t.project_id === c.project_id && !t.parent_id);
-          const done = tasks.filter((t) => t.status === 'completed').length;
-          return (
-            <div key={c.id} onClick={() => setSelected(c)} className="card p-5 cursor-pointer hover:border-ink/30 transition space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-semibold text-sub uppercase">Q{c.quarter} · 2027</span>
-                  <h3 className="text-base font-semibold text-ink">{c.title}</h3>
-                </div>
-                <Badge tone={c.status === 'completed' ? 'success' : 'dark'}>{label(CLINIC_STATUSES, c.status)}</Badge>
-              </div>
-              <p className="text-xs text-sub">{c.theme || 'Set theme, objective and target audience'}</p>
-              <div className="flex flex-wrap gap-3 text-[11px] text-sub pt-1">
-                <span>Date: {c.event_date ? fmtDate(c.event_date, 'd MMM yyyy') : 'TBD'}</span>
-                <span>Tasks: {done}/{tasks.length}</span>
-                {c.attendance != null && <span>Attendance: {c.attendance}</span>}
-              </div>
-            </div>
-          );
-        })}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-sub">Workshops, webinars, clinics, or recurring client events</p>
+        <button
+          type="button"
+          onClick={() => setCreating({ title: '', quarter: 1, theme: '', event_date: '' })}
+          className="btn-primary text-xs shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add event
+        </button>
       </div>
 
-      <Modal open={!!active} onClose={() => setSelected(null)} title={active?.title} subtitle={active ? `Q${active.quarter} Product Clinic` : ''} wide>
+      {clinics.length === 0 ? (
+        <EmptyState
+          variant="events"
+          title="No workshops or clinics yet"
+          hint="Create your own workshops, webinars, or client events to plan tasks, registrations, and follow-ups."
+          action={
+            <button type="button" onClick={() => setCreating({ title: '', quarter: 1, theme: '', event_date: '' })} className="btn-primary text-xs">
+              + Add event
+            </button>
+          }
+        />
+      ) : (
+        <div className="grid md:grid-cols-2 gap-4">
+          {clinics.map((c) => {
+            const tasks = data.tasks.filter((t) => t.project_id && t.project_id === c.project_id && !t.parent_id);
+            const done = tasks.filter((t) => t.status === 'completed').length;
+            return (
+              <div key={c.id} onClick={() => setSelected(c)} className="card p-5 cursor-pointer hover:border-ink/30 transition space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-semibold text-sub uppercase">Q{c.quarter} · 2027</span>
+                    <h3 className="text-base font-semibold text-ink">{c.title}</h3>
+                  </div>
+                  <Badge tone={c.status === 'completed' ? 'success' : 'dark'}>{label(CLINIC_STATUSES, c.status)}</Badge>
+                </div>
+                <p className="text-xs text-sub">{c.theme || 'Set theme, objective and target audience'}</p>
+                <div className="flex flex-wrap gap-3 text-[11px] text-sub pt-1">
+                  <span>Date: {c.event_date ? fmtDate(c.event_date, 'd MMM yyyy') : 'TBD'}</span>
+                  <span>Tasks: {done}/{tasks.length}</span>
+                  {c.attendance != null && <span>Attendance: {c.attendance}</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={!!creating} onClose={() => !savingClinic && setCreating(null)} title="New workshop or event">
+        {creating && (
+          <form onSubmit={createClinic} className="space-y-3">
+            <div>
+              <label className="label">Title</label>
+              <input className="field" required disabled={savingClinic} value={creating.title} onChange={(e) => setCreating({ ...creating, title: e.target.value })} placeholder="e.g. Client Workshop 01" />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="label">Quarter</label>
+                <select className="field" disabled={savingClinic} value={creating.quarter} onChange={(e) => setCreating({ ...creating, quarter: Number(e.target.value) })}>
+                  {[1, 2, 3, 4].map((q) => <option key={q} value={q}>Q{q}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Event date</label>
+                <input type="date" className="field" disabled={savingClinic} value={creating.event_date} onChange={(e) => setCreating({ ...creating, event_date: e.target.value })} />
+              </div>
+            </div>
+            <div>
+              <label className="label">Theme / focus</label>
+              <input className="field" disabled={savingClinic} value={creating.theme} onChange={(e) => setCreating({ ...creating, theme: e.target.value })} placeholder="Optional theme" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setCreating(null)} className="btn-secondary" disabled={savingClinic}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingClinic}>
+                {savingClinic && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingClinic ? 'Adding…' : 'Add event'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!active} onClose={() => setSelected(null)} title={active?.title} subtitle={active ? `Q${active.quarter} Event` : ''} wide>
         {active && (
           <div className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-2.5">
@@ -185,6 +268,19 @@ export function ClinicsModule() {
                   </div>
                 ))}
               </div>
+            </div>
+            <div className="flex justify-start pt-2 border-t border-line/60">
+              <button
+                type="button"
+                onClick={async () => {
+                  await db.remove('product_clinics', active.id);
+                  setSelected(null);
+                  toast('Event removed');
+                }}
+                className="btn-ghost text-xs text-rose-600"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete event
+              </button>
             </div>
           </div>
         )}
@@ -273,10 +369,59 @@ export function NetworkingModule() {
 export function TeamModule() {
   const data = useData();
   const [candForm, setCandForm] = useState<Record<string, string>>({});
+  const [creatingRole, setCreatingRole] = useState<{ title: string; description: string; budget: string; responsibilities: string } | null>(null);
+  const [savingRole, setSavingRole] = useState(false);
+
+  async function createRole(e: React.FormEvent) {
+    e.preventDefault();
+    if (!creatingRole?.title.trim() || savingRole) return;
+    setSavingRole(true);
+    try {
+      const onboarding = ['Sign agreement / contract', 'Share brand & tone guidelines', 'Grant tool access', 'Set 30-day goals', 'Schedule weekly check-ins'].map((l) => ({
+        label: l,
+        done: false,
+      }));
+      const row = await db.insert('recruitment_roles', {
+        title: creatingRole.title.trim(),
+        description: creatingRole.description.trim() || null,
+        budget: creatingRole.budget ? Number(creatingRole.budget) : null,
+        responsibilities: creatingRole.responsibilities.trim() || null,
+        status: 'on_hold',
+        onboarding,
+      });
+      if (row) {
+        toast('Role added', { tone: 'success' });
+        setCreatingRole(null);
+      }
+    } finally {
+      setSavingRole(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-sub">Recruitment remains conditional on business needs and financial capacity.</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-sub">Add roles you plan to hire for when business needs and capacity align.</p>
+        <button
+          type="button"
+          onClick={() => setCreatingRole({ title: '', description: '', budget: '', responsibilities: '' })}
+          className="btn-primary text-xs shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add role
+        </button>
+      </div>
+
+      {data.recruitment_roles.length === 0 ? (
+        <EmptyState
+          title="No hiring roles yet"
+          hint="Add any role you want to plan, budget, and track candidates for."
+          action={
+            <button type="button" onClick={() => setCreatingRole({ title: '', description: '', budget: '', responsibilities: '' })} className="btn-primary text-xs">
+              + Add role
+            </button>
+          }
+        />
+      ) : (
       <div className="grid lg:grid-cols-2 gap-4">
         {data.recruitment_roles.map((r) => {
           const candidates = data.candidates.filter((c) => c.role_id === r.id);
@@ -288,9 +433,19 @@ export function TeamModule() {
                   <h3 className="text-base font-semibold text-ink">{r.title}</h3>
                   <p className="text-xs text-sub mt-0.5">{r.description}</p>
                 </div>
-                <select className="field w-auto text-xs" value={r.status} onChange={(e) => db.update('recruitment_roles', r.id, { status: e.target.value })}>
-                  {RECRUIT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <select className="field w-auto text-xs" value={r.status} onChange={(e) => db.update('recruitment_roles', r.id, { status: e.target.value })}>
+                    {RECRUIT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => db.remove('recruitment_roles', r.id)}
+                    className="p-1.5 rounded-full text-faint hover:text-rose-600 transition"
+                    aria-label="Delete role"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
@@ -365,6 +520,37 @@ export function TeamModule() {
           );
         })}
       </div>
+      )}
+
+      <Modal open={!!creatingRole} onClose={() => !savingRole && setCreatingRole(null)} title="New hiring role">
+        {creatingRole && (
+          <form onSubmit={createRole} className="space-y-3">
+            <div>
+              <label className="label">Role title</label>
+              <input className="field" required disabled={savingRole} value={creatingRole.title} onChange={(e) => setCreatingRole({ ...creatingRole, title: e.target.value })} placeholder="e.g. Operations Assistant" />
+            </div>
+            <div>
+              <label className="label">Short description</label>
+              <input className="field" disabled={savingRole} value={creatingRole.description} onChange={(e) => setCreatingRole({ ...creatingRole, description: e.target.value })} placeholder="What this role supports" />
+            </div>
+            <div>
+              <label className="label">Monthly budget (₦)</label>
+              <input type="number" min={0} className="field" disabled={savingRole} value={creatingRole.budget} onChange={(e) => setCreatingRole({ ...creatingRole, budget: e.target.value })} placeholder="Optional" />
+            </div>
+            <div>
+              <label className="label">Responsibilities</label>
+              <textarea rows={3} className="field resize-none" disabled={savingRole} value={creatingRole.responsibilities} onChange={(e) => setCreatingRole({ ...creatingRole, responsibilities: e.target.value })} placeholder="Key responsibilities…" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setCreatingRole(null)} className="btn-secondary" disabled={savingRole}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingRole}>
+                {savingRole && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingRole ? 'Adding…' : 'Add role'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
