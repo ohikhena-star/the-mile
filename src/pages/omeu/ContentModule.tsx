@@ -161,64 +161,56 @@ export function ContentModule() {
         <div className="card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-ink">Auto-sync views & reach</h3>
-              <p className="text-[11px] text-sub">Connect YouTube or Instagram Business to pull published posts, views, reach, and engagement automatically.</p>
+              <h3 className="text-sm font-semibold text-ink">Auto-sync YouTube</h3>
+              <p className="text-[11px] text-sub">Connect YouTube to pull published videos, views, and engagement automatically.</p>
             </div>
-            {(social.youtube.connected || social.instagram.connected) && (
-              <button type="button" onClick={() => runSync()} disabled={syncing} className="btn-primary text-xs shrink-0">
+            {social.youtube.connected && (
+              <button type="button" onClick={() => runSync('youtube')} disabled={syncing} className="btn-primary text-xs shrink-0">
                 {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                 {syncing ? 'Syncing…' : 'Sync now'}
               </button>
             )}
           </div>
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            {(['youtube', 'instagram'] as SocialProvider[]).map((prov) => {
-              const info = social[prov];
-              const title = prov === 'youtube' ? 'YouTube' : 'Instagram Business';
-              return (
-                <div key={prov} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-line/70">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-ink truncate">
-                      {title}
-                      {info.connected && info.accountName ? ` · ${info.accountName}` : ''}
-                    </p>
-                    <p className="text-[11px] text-sub truncate">
-                      {info.connected
-                        ? info.lastSyncedAt
-                          ? `Synced ${fmtDate(info.lastSyncedAt.slice(0, 10), 'd MMM')}`
-                          : 'Connected · Ready to sync'
-                        : info.configured
-                          ? 'Not connected'
-                          : `Needs ${prov === 'youtube' ? 'GOOGLE_CLIENT_ID/SECRET' : 'META_APP_ID/SECRET'} in Vercel`}
-                    </p>
-                  </div>
-                  {info.connected ? (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await api.socialDisconnect(prov);
-                        toast(`${title} disconnected`);
-                        loadSocial();
-                      }}
-                      className="btn-ghost text-xs text-sub hover:text-rose-500 shrink-0"
-                      title={`Disconnect ${title}`}
-                    >
-                      <Unlink className="w-3.5 h-3.5" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={connecting === prov}
-                      onClick={() => connectProvider(prov)}
-                      className="btn-secondary text-xs shrink-0"
-                    >
-                      {connecting === prov && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      Connect
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-canvas border border-line/70">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-ink truncate">
+                YouTube
+                {social.youtube.connected && social.youtube.accountName ? ` · ${social.youtube.accountName}` : ''}
+              </p>
+              <p className="text-[11px] text-sub truncate">
+                {social.youtube.connected
+                  ? social.youtube.lastSyncedAt
+                    ? `Synced ${fmtDate(social.youtube.lastSyncedAt.slice(0, 10), 'd MMM')}`
+                    : 'Connected · Ready to sync'
+                  : social.youtube.configured
+                    ? 'Not connected'
+                    : 'Needs GOOGLE_CLIENT_ID/SECRET in Vercel'}
+              </p>
+            </div>
+            {social.youtube.connected ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.socialDisconnect('youtube');
+                  toast('YouTube disconnected');
+                  loadSocial();
+                }}
+                className="btn-ghost text-xs text-sub hover:text-rose-500 shrink-0"
+                title="Disconnect YouTube"
+              >
+                <Unlink className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={connecting === 'youtube'}
+                onClick={() => connectProvider('youtube')}
+                className="btn-secondary text-xs shrink-0"
+              >
+                {connecting === 'youtube' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                Connect
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -283,15 +275,11 @@ export function ContentModule() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="label">Format</label>
-                <select className="field" value={editor.format ?? 'reel'} onChange={(e) => setEditor({ ...editor, format: e.target.value })}>
-                  {CONTENT_FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                </select>
+                <Select value={editor.format ?? 'reel'} onChange={(v) => setEditor({ ...editor, format: v })} options={CONTENT_FORMATS} />
               </div>
               <div>
                 <label className="label">Status</label>
-                <select className="field" value={editor.status ?? 'idea'} onChange={(e) => setEditor({ ...editor, status: e.target.value })}>
-                  {CONTENT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
+                <Select value={editor.status ?? 'idea'} onChange={(v) => setEditor({ ...editor, status: v })} options={CONTENT_STATUSES} />
               </div>
             </div>
             <div>
