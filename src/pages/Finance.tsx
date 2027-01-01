@@ -138,7 +138,7 @@ export function Finance() {
             <button type="button" onClick={() => { setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' }); setTxModal('withdrawal'); }} className="btn-secondary text-xs">
               <ArrowUpRight className="w-3.5 h-3.5" /> Expense
             </button>
-            <button type="button" onClick={() => { setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' }); setTxModal('deposit'); }} className="btn-primary hidden md:inline-flex text-xs">
+            <button type="button" onClick={() => { setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' }); setTxModal('deposit'); }} className="btn-primary inline-flex text-xs">
               <Plus className="w-4 h-4" /> Income
             </button>
           </>
@@ -360,8 +360,24 @@ export function Finance() {
       </div>
 
       {/* Transaction Modal */}
-      <Modal open={!!txModal} onClose={() => !savingTx && setTxModal(null)} title={txModal === 'deposit' ? 'Record income / deposit' : 'Record expense / withdrawal'}>
+      <Modal open={!!txModal} onClose={() => !savingTx && setTxModal(null)} title={txModal === 'deposit' ? 'Record income' : 'Record expense'}>
         <form onSubmit={submitTx} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface border border-line">
+            <button
+              type="button"
+              onClick={() => setTxModal('deposit')}
+              className={`py-1.5 rounded-lg text-xs font-medium transition flex items-center justify-center gap-1.5 ${txModal === 'deposit' ? 'bg-ink text-canvas' : 'text-sub hover:text-ink'}`}
+            >
+              <ArrowDownLeft className="w-3.5 h-3.5" /> Income
+            </button>
+            <button
+              type="button"
+              onClick={() => setTxModal('withdrawal')}
+              className={`py-1.5 rounded-lg text-xs font-medium transition flex items-center justify-center gap-1.5 ${txModal === 'withdrawal' ? 'bg-ink text-canvas' : 'text-sub hover:text-ink'}`}
+            >
+              <ArrowUpRight className="w-3.5 h-3.5" /> Expense
+            </button>
+          </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div><label className="label">Date</label><DateField value={txForm.tx_date} onChange={(v) => setTxForm({ ...txForm, tx_date: v })} /></div>
             <div><label className="label">Amount (₦)</label><input type="number" min={1} className="field" required value={txForm.amount} onChange={(e) => setTxForm({ ...txForm, amount: e.target.value })} /></div>
