@@ -72,7 +72,7 @@ async function ensureSchema(db: Db) {
 export function getDb(): Promise<Db> {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const url = process.env.DATABASE_URL;
+      const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
       if (!url && (process.env.VERCEL || process.env.NODE_ENV === 'production')) {
         throw new Error('DATABASE_URL is not configured.');
       }
