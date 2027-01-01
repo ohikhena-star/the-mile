@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
-import { Badge, EmptyState, PageHeader, ProgressBar, Tabs } from '@/components/ui';
+import { Loader2, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import { Badge, EmptyState, Modal, PageHeader, ProgressBar, Tabs } from '@/components/ui';
 import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/dates';
-import { useUser } from '@/lib/store';
+import { toast, useUser } from '@/lib/store';
 
 type AdminData = Awaited<ReturnType<typeof api.adminOverview>>;
 
@@ -25,6 +25,8 @@ export function Admin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'new' | 'active' | 'inactive'>('all');
+  const [confirmUser, setConfirmUser] = useState<AdminData['users'][number] | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -198,9 +200,22 @@ export function Admin() {
                       <p className="text-sm font-semibold text-ink truncate">{u.name}</p>
                       <p className="text-xs text-sub truncate">{u.email}</p>
                     </div>
-                    <Badge tone={u.activity_status === 'active' ? 'success' : u.activity_status === 'cooling' ? 'warn' : 'danger'}>
-                      {u.activity_status}
-                    </Badge>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Badge tone={u.activity_status === 'active' ? 'success' : u.activity_status === 'cooling' ? 'warn' : 'danger'}>
+                        {u.activity_status}
+                      </Badge>
+                      {u.id !== user?.id && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmUser(u)}
+                          className="p-1.5 rounded-full text-faint hover:text-rose-500 hover:bg-muted transition"
+                          title={`Remove ${u.name}`}
+                          aria-label={`Remove ${u.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-sub">
                     <span>Joined: {fmtDate(u.created_at.slice(0, 10), 'd MMM')}</span>
@@ -217,6 +232,42 @@ export function Admin() {
           </div>
         </>
       ) : null}
+
+      <Modal open={!!confirmUser} onClose={() => !deleting && setConfirmUser(null)} title="Remove user">
+        {confirmUser && (
+          <div className="space-y-4">
+            <p className="text-sm text-sub leading-relaxed">
+              Permanently remove <span className="font-semibold text-ink">{confirmUser.name}</span> ({confirmUser.email}) and all of their data? This cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setConfirmUser(null)} className="btn-secondary" disabled={deleting}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await api.adminDeleteUser(confirmUser.id);
+                    toast(`Removed ${confirmUser.name}`, { tone: 'success' });
+                    setConfirmUser(null);
+                    await load();
+                  } catch (err) {
+                    toast((err as Error).message || 'Could not remove user', { tone: 'error' });
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="btn-primary !bg-rose-600 hover:!bg-rose-700 !text-white"
+              >
+                {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {deleting ? 'Removing…' : 'Remove user'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

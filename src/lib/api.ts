@@ -89,4 +89,5 @@ export const api = {
         is_new_7d: boolean;
       }[];
     }>('GET', '/admin/overview'),
+  adminDeleteUser: (id: string) => request<{ ok: boolean }>('DELETE', `/admin/users/${id}`),
 };

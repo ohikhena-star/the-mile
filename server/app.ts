@@ -760,6 +760,18 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
     });
   }
 
+  if (parts[0] === 'admin' && parts[1] === 'users' && parts[2] && method === 'DELETE') {
+    if (!isAdminEmail(user.email)) {
+      throw new HttpError(403, 'Admin access required.');
+    }
+    const targetId = parts[2];
+    if (!UUID_RE.test(targetId)) throw new HttpError(400, 'Invalid user id');
+    if (targetId === uid) throw new HttpError(400, 'You cannot remove your own admin account here.');
+    const rows = await db.query<{ id: string }>('delete from users where id = $1 returning id', [targetId]);
+    if (!rows[0]) throw new HttpError(404, 'User not found');
+    return json(200, { ok: true });
+  }
+
   if (parts[0] === 'profile') {
     if (method === 'PATCH') {
       const { name, settings } = req.body ?? {};
