@@ -23,17 +23,25 @@ export function OmeuHQ() {
   const [params, setParams] = useSearchParams();
   const hidden = settings?.hiddenBusinessTabs ?? [];
   const customSections = settings?.customBusinessSections ?? [];
+  const hasChosen = settings?.enabledBusinessTabs !== undefined || hidden.length > 0 || customSections.length > 0;
+  const enabledBuiltin = useMemo(() => {
+    if (settings?.enabledBusinessTabs !== undefined) return settings.enabledBusinessTabs;
+    if (hidden.length > 0) return BUILTIN_TABS.filter((t) => !hidden.includes(t.value)).map((t) => t.value);
+    return [];
+  }, [settings?.enabledBusinessTabs, hidden]);
+
+  const [draftTabs, setDraftTabs] = useState<string[]>(['sales', 'content']);
+  const [savingSetup, setSavingSetup] = useState(false);
 
   const visibleTabs = useMemo(() => {
-    const builtIn = BUILTIN_TABS.filter((t) => !hidden.includes(t.value));
+    const builtIn = BUILTIN_TABS.filter((t) => enabledBuiltin.includes(t.value));
     const custom = customSections.map((s) => ({ value: `custom:${s.id}`, label: s.label }));
-    const all = [...builtIn, ...custom];
-    return all.length > 0 ? all : [BUILTIN_TABS[0]];
-  }, [hidden, customSections]);
+    return [...builtIn, ...custom];
+  }, [enabledBuiltin, customSections]);
 
-  const paramTab = params.get('tab') || visibleTabs[0].value;
+  const paramTab = params.get('tab') || visibleTabs[0]?.value || '';
   const [tab, setTab] = useState<string>(paramTab);
-  const activeTab = visibleTabs.some((t) => t.value === tab) ? tab : visibleTabs[0].value;
+  const activeTab = visibleTabs.some((t) => t.value === tab) ? tab : (visibleTabs[0]?.value ?? '');
 
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [newSectionName, setNewSectionName] = useState('');
@@ -50,7 +58,7 @@ export function OmeuHQ() {
 
   function select(v: string) {
     setTab(v);
-    setParams(v === visibleTabs[0].value ? {} : { tab: v });
+    setParams(v === visibleTabs[0]?.value ? {} : { tab: v });
   }
 
   const activeCustomSection = activeTab.startsWith('custom:')
@@ -58,14 +66,13 @@ export function OmeuHQ() {
     : null;
 
   async function toggleBuiltinTab(value: string) {
-    const isHidden = hidden.includes(value);
-    const nextHidden = isHidden ? hidden.filter((h) => h !== value) : [...hidden, value];
-    const remaining = BUILTIN_TABS.filter((t) => !nextHidden.includes(t.value)).length + customSections.length;
-    if (remaining === 0) {
-      toast('Keep at least one Business tab visible', { tone: 'error' });
+    const isEnabled = enabledBuiltin.includes(value);
+    const nextEnabled = isEnabled ? enabledBuiltin.filter((v) => v !== value) : [...enabledBuiltin, value];
+    if (nextEnabled.length + customSections.length === 0) {
+      toast('Keep at least one Business section selected', { tone: 'error' });
       return;
     }
-    await saveSettings({ hiddenBusinessTabs: nextHidden });
+    await saveSettings({ enabledBusinessTabs: nextEnabled, hiddenBusinessTabs: undefined });
   }
 
   async function addCustomSection(e: React.FormEvent) {
@@ -76,7 +83,10 @@ export function OmeuHQ() {
     try {
       const id = `${trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'sec'}_${Date.now().toString(36).slice(-4)}`;
       const next = [...customSections, { id, label: trimmed, items: [] }];
-      await saveSettings({ customBusinessSections: next });
+      await saveSettings({
+        customBusinessSections: next,
+        ...(settings?.enabledBusinessTabs === undefined ? { enabledBusinessTabs: enabledBuiltin } : {}),
+      });
       setNewSectionName('');
       select(`custom:${id}`);
       toast('Business section added', { tone: 'success' });
@@ -116,27 +126,85 @@ export function OmeuHQ() {
     <div className="space-y-5">
       <PageHeader
         title="Business"
-        subtitle="Flexible workspace — keep what fits your business and add your own sections"
+        subtitle="Only the sections you choose for your business"
         actions={
-          <button type="button" onClick={() => setCustomizeOpen(true)} className="btn-secondary text-xs">
-            <SlidersHorizontal className="w-3.5 h-3.5" /> Customize
-          </button>
+          hasChosen ? (
+            <button type="button" onClick={() => setCustomizeOpen(true)} className="btn-secondary text-xs">
+              <SlidersHorizontal className="w-3.5 h-3.5" /> Customize
+            </button>
+          ) : undefined
         }
       />
 
-      <Tabs
-        value={activeTab}
-        onChange={select}
-        options={visibleTabs}
-      />
+      {!hasChosen || visibleTabs.length === 0 ? (
+        <div className="card p-5 sm:p-6 space-y-4 max-w-2xl">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Choose what fits your business</h2>
+            <p className="text-xs text-sub mt-1">Select only the tools you want to see. You can change this or add custom sections anytime.</p>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {BUILTIN_TABS.map((t) => {
+              const checked = draftTabs.includes(t.value);
+              return (
+                <label key={t.value} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-canvas border border-line/70 text-xs cursor-pointer hover:border-ink/30 transition">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      setDraftTabs((prev) =>
+                        prev.includes(t.value) ? prev.filter((v) => v !== t.value) : [...prev, t.value],
+                      )
+                    }
+                  />
+                  <span className="text-ink font-medium">{t.label}</span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setCustomizeOpen(true)}
+              className="btn-ghost text-xs"
+            >
+              + Add custom section
+            </button>
+            <button
+              type="button"
+              disabled={savingSetup || draftTabs.length === 0}
+              onClick={async () => {
+                setSavingSetup(true);
+                try {
+                  await saveSettings({ enabledBusinessTabs: draftTabs, hiddenBusinessTabs: undefined });
+                  toast('Business workspace updated', { tone: 'success' });
+                } finally {
+                  setSavingSetup(false);
+                }
+              }}
+              className="btn-primary text-xs"
+            >
+              {savingSetup && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {savingSetup ? 'Saving…' : 'Save & continue'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <Tabs
+            value={activeTab}
+            onChange={select}
+            options={visibleTabs}
+          />
 
-      {activeTab === 'sales' && <SalesModule />}
-      {activeTab === 'content' && <ContentModule />}
-      {activeTab === 'grants' && <GrantsModule />}
-      {activeTab === 'clinics' && <ClinicsModule />}
-      {activeTab === 'networking' && <NetworkingModule />}
-      {activeTab === 'team' && <TeamModule />}
-      {activeTab === 'ads' && <AdsModule />}
+          {activeTab === 'sales' && <SalesModule />}
+          {activeTab === 'content' && <ContentModule />}
+          {activeTab === 'grants' && <GrantsModule />}
+          {activeTab === 'clinics' && <ClinicsModule />}
+          {activeTab === 'networking' && <NetworkingModule />}
+          {activeTab === 'team' && <TeamModule />}
+          {activeTab === 'ads' && <AdsModule />}
+        </>
+      )}
 
       {activeCustomSection && (
         <div className="space-y-4">
@@ -192,7 +260,7 @@ export function OmeuHQ() {
             <p className="label">Visible sections</p>
             <div className="grid sm:grid-cols-2 gap-1.5">
               {BUILTIN_TABS.map((t) => {
-                const checked = !hidden.includes(t.value);
+                const checked = enabledBuiltin.includes(t.value);
                 return (
                   <label key={t.value} className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-canvas border border-line/60 text-xs cursor-pointer">
                     <input type="checkbox" checked={checked} onChange={() => toggleBuiltinTab(t.value)} />
