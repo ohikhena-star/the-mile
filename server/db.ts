@@ -94,6 +94,10 @@ async function ensureSchema(db: Db) {
     .filter(Boolean)
     .map((text) => ({ text, params: [] as unknown[] }));
   statements.push({
+    text: 'alter table users add column if not exists token_version int not null default 1',
+    params: [],
+  });
+  statements.push({
     text: 'insert into schema_meta (id, version) values (1, $1) on conflict (id) do update set version = excluded.version, applied_at = now()',
     params: [SCHEMA_VERSION],
   });

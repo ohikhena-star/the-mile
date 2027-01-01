@@ -4,7 +4,7 @@
  * every read/write to the signed-in user (see server/app.ts). All statements are
  * idempotent so the schema can be applied on every cold start.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const owned = `
   id uuid primary key default gen_random_uuid(),
@@ -24,10 +24,12 @@ create table if not exists users (
   email text not null unique,
   name text not null,
   password_hash text not null,
+  token_version int not null default 1,
   settings jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create unique index if not exists idx_users_email_lower on users(lower(email));
 
 create table if not exists quarters (${owned},
   year int not null,
@@ -394,6 +396,19 @@ create index if not exists idx_content_user_publish on content_items(user_id, pu
 create index if not exists idx_grants_user_deadline on grants(user_id, deadline);
 create index if not exists idx_tx_user_date on savings_transactions(user_id, tx_date);
 create index if not exists idx_revenue_user_date on revenue_entries(user_id, entry_date);
+create index if not exists idx_milestones_user on goal_milestones(user_id);
+create index if not exists idx_monthly_user on monthly_objectives(user_id);
+create index if not exists idx_projects_user on projects(user_id);
+create index if not exists idx_habits_user on habits(user_id);
+create index if not exists idx_date_notes_user on date_notes(user_id);
+create index if not exists idx_clinics_user on product_clinics(user_id);
+create index if not exists idx_networking_user on networking_events(user_id);
+create index if not exists idx_recruitment_user on recruitment_roles(user_id);
+create index if not exists idx_candidates_user on candidates(user_id);
+create index if not exists idx_ads_user on ad_campaigns(user_id);
+create index if not exists idx_fin_accounts_user on financial_accounts(user_id);
+create index if not exists idx_fin_goals_user on financial_goals(user_id);
+create index if not exists idx_books_user on books(user_id);
 `;
 
 /** Tables exposed through the generic, user-scoped CRUD API. */

@@ -299,22 +299,27 @@ export function AuthGate() {
           </button>
         </form>
 
-        <div className="pt-2 border-t border-line/60 text-center text-xs text-sub">
-          {mode === 'login' ? (
-            <>
-              Don&apos;t have an account?{' '}
-              <button type="button" onClick={() => switchMode('register')} className="font-semibold text-ink hover:underline">
-                Sign up
-              </button>
-            </>
-          ) : (
-            <>
-              Already have an account?{' '}
-              <button type="button" onClick={() => switchMode('login')} className="font-semibold text-ink hover:underline">
-                Sign in
-              </button>
-            </>
-          )}
+        <div className="pt-2 border-t border-line/60 text-center text-xs text-sub space-y-2">
+          <div>
+            {mode === 'login' ? (
+              <>
+                Don&apos;t have an account?{' '}
+                <button type="button" onClick={() => switchMode('register')} className="font-semibold text-ink hover:underline">
+                  Sign up
+                </button>
+              </>
+            ) : (
+              <>
+                Already have an account?{' '}
+                <button type="button" onClick={() => switchMode('login')} className="font-semibold text-ink hover:underline">
+                  Sign in
+                </button>
+              </>
+            )}
+          </div>
+          <p className="text-[11px] text-faint leading-relaxed">
+            Public Beta · Your email, goals, tasks, and notes are stored privately for your account and can be exported or deleted anytime in Settings.
+          </p>
         </div>
       </div>
     </div>

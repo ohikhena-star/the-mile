@@ -70,14 +70,16 @@ export function Settings() {
   const settings = useSettings();
   const theme = useTheme();
 
-  const [panel, setPanel] = useState<'profile' | 'reminders' | 'schedule' | 'password' | 'logout' | null>(null);
+  const [panel, setPanel] = useState<'profile' | 'reminders' | 'schedule' | 'password' | 'logout' | 'delete' | null>(null);
   const [name, setName] = useState(user?.name ?? '');
   const [yearTheme, setYearTheme] = useState(settings?.yearTheme ?? 'Focus. Build. Become.');
   const [pw, setPw] = useState({ current: '', next: '' });
+  const [deletePw, setDeletePw] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
 
@@ -185,6 +187,23 @@ export function Settings() {
     }
   }
 
+  async function confirmDeleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deletePw || deletingAccount) return;
+    setDeletingAccount(true);
+    try {
+      await api.deleteAccount({ password: deletePw });
+      setDeletePw('');
+      setPanel(null);
+      await signOut();
+      toast('Account deleted', { tone: 'success' });
+    } catch (err) {
+      toast((err as Error).message || 'Could not delete account', { tone: 'error' });
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
   return (
     <div className="space-y-5 max-w-2xl">
       <PageHeader title="Settings" subtitle="Account, reminders, schedule & backup" />
@@ -251,7 +270,18 @@ export function Settings() {
             onClick={exportBackup}
             right={exporting ? <Loader2 className="w-4 h-4 animate-spin text-sub" /> : undefined}
           />
+          <SettingRow
+            icon="solar:trash-bin-trash-bold-duotone"
+            label="Delete account"
+            onClick={() => {
+              setDeletePw('');
+              setPanel('delete');
+            }}
+          />
         </div>
+        <p className="text-[11px] text-sub px-1 leading-relaxed">
+          Your email, goals, tasks, notes, and attachments are stored privately for your account only. You can export or permanently delete your data anytime.
+        </p>
       </div>
 
       {/* Sign Out */}
@@ -265,6 +295,34 @@ export function Settings() {
           <span>Sign out</span>
         </button>
       </div>
+
+      {/* Delete Account Modal */}
+      <Modal open={panel === 'delete'} onClose={() => !deletingAccount && setPanel(null)} title="Delete account">
+        <form onSubmit={confirmDeleteAccount} className="space-y-4">
+          <p className="text-sm text-sub leading-relaxed">
+            This permanently deletes your account and all goals, tasks, habits, notes, and financial records. This action cannot be undone.
+          </p>
+          <div>
+            <label className="label">Confirm your password</label>
+            <input
+              type="password"
+              className="field"
+              required
+              disabled={deletingAccount}
+              value={deletePw}
+              onChange={(e) => setDeletePw(e.target.value)}
+              placeholder="Enter current password"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setPanel(null)} className="btn-secondary" disabled={deletingAccount}>Cancel</button>
+            <button type="submit" disabled={deletingAccount} className="btn-primary !bg-rose-600 hover:!bg-rose-700 !text-white">
+              {deletingAccount && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {deletingAccount ? 'Deleting…' : 'Delete permanently'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Sign Out Confirmation Modal */}
       <Modal open={panel === 'logout'} onClose={() => !signingOut && setPanel(null)} title="Sign out">

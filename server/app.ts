@@ -28,6 +28,48 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const READONLY_COLS = new Set(['user_id', 'created_at', 'updated_at']);
 
+const rateBuckets = new Map<string, number[]>();
+function checkRateLimit(key: string, max: number, windowMs: number) {
+  const now = Date.now();
+  const prev = (rateBuckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (prev.length >= max) throw new HttpError(429, 'Too many requests. Please try again later.');
+  prev.push(now);
+  rateBuckets.set(key, prev);
+}
+
+function clientIp(req: ApiRequest): string {
+  const xf = req.headers['x-forwarded-for'];
+  if (typeof xf === 'string' && xf.trim()) return xf.split(',')[0].trim();
+  return String(req.headers['x-real-ip'] ?? 'local');
+}
+
+function sanitizeServerHtml(html: string): string {
+  return html
+    .replace(/<(script|style|iframe|object|embed|form)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|form)[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '')
+    .replace(/\son\w+\s*=\s*[^\s>]+/gi, '')
+    .replace(/javascript:/gi, '');
+}
+
+const SAFE_MEDIA_RE = /^data:(image\/(png|jpeg|jpg|webp|gif)|video\/(mp4|webm|quicktime)|audio\/(webm|mpeg|mp3|wav|ogg|mp4|aac));base64,[a-z0-9+/=]+$/i;
+function sanitizeDataForTable(table: DataTable, data: Record<string, unknown>) {
+  if (table !== 'journal_entries' && table !== 'reflections') return data;
+  const out = { ...data };
+  if (typeof out.body === 'string') out.body = sanitizeServerHtml(out.body);
+  if (typeof out.note === 'string') out.note = sanitizeServerHtml(out.note);
+  if (out.answers && typeof out.answers === 'object' && !Array.isArray(out.answers)) {
+    const ans = { ...(out.answers as Record<string, unknown>) };
+    if (Array.isArray(ans.__media)) {
+      ans.__media = ans.__media.filter(
+        (m: any) => m && typeof m.dataUrl === 'string' && SAFE_MEDIA_RE.test(m.dataUrl),
+      );
+    }
+    out.answers = ans;
+  }
+  return out;
+}
+
 /** Natural keys used for idempotent upserts (prevents duplicates). */
 const UPSERT_KEYS: Partial<Record<DataTable, string[]>> = {
   task_occurrences: ['recurring_id', 'occurrence_date'],
@@ -100,7 +142,8 @@ function cleanData(meta: TableMeta, data: Record<string, unknown>, table: string
   return out;
 }
 
-function buildInsert(table: DataTable, meta: TableMeta, data: Record<string, unknown>, userId: string, upsert: boolean): Query {
+function buildInsert(table: DataTable, meta: TableMeta, rawData: Record<string, unknown>, userId: string, upsert: boolean): Query {
+  const data = sanitizeDataForTable(table, rawData);
   const params: unknown[] = [userId];
   const fields = cleanData(meta, data, table);
   if (!fields.some(([k]) => k === 'id')) fields.unshift(['id', meta.id, randomUUID()]);
@@ -118,7 +161,8 @@ function buildInsert(table: DataTable, meta: TableMeta, data: Record<string, unk
   return { text, params };
 }
 
-function buildUpdate(table: DataTable, meta: TableMeta, id: string, data: Record<string, unknown>, userId: string): Query {
+function buildUpdate(table: DataTable, meta: TableMeta, id: string, rawData: Record<string, unknown>, userId: string): Query {
+  const data = sanitizeDataForTable(table, rawData);
   if (!UUID_RE.test(id)) throw new HttpError(400, 'Invalid id');
   const params: unknown[] = [userId, id];
   const fields = cleanData(meta, data, table).filter(([k]) => k !== 'id');
@@ -147,10 +191,12 @@ function publicUser(u: any) {
 }
 
 async function currentUser(db: Db, req: ApiRequest) {
-  const uid = verifySession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
-  if (!uid || !UUID_RE.test(uid)) return null;
-  const rows = await db.query<any>('select id, email, name, settings from users where id = $1', [uid]);
-  return rows[0] ?? null;
+  const session = verifySession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+  if (!session || !UUID_RE.test(session.sub)) return null;
+  const rows = await db.query<any>('select id, email, name, settings, token_version from users where id = $1', [session.sub]);
+  const u = rows[0];
+  if (!u || Number(u.token_version ?? 1) !== session.ver) return null;
+  return u;
 }
 
 function json(status: number, body: unknown, headers?: Record<string, string>): ApiResponse {
@@ -206,11 +252,12 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
         },
         ...buildSeed(id),
       ]);
-      const user = (await db.query<any>('select id, email, name, settings from users where id = $1', [id]))[0];
-      return json(200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(signSession(id), req.secure) });
+      const user = (await db.query<any>('select id, email, name, settings, token_version from users where id = $1', [id]))[0];
+      return json(200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(signSession(id, user.token_version ?? 1), req.secure) });
     }
     if (action === 'register' && method === 'POST') {
       const { name, email, password } = req.body ?? {};
+      checkRateLimit(`reg:${clientIp(req)}`, 15, 15 * 60 * 1000);
       if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Name is required');
       if (typeof email !== 'string' || !EMAIL_RE.test(email)) throw new HttpError(400, 'A valid email is required');
       if (typeof password !== 'string' || password.length < 8) throw new HttpError(400, 'Password must be at least 8 characters');
@@ -226,22 +273,23 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
         },
         ...buildPublicSeed(id),
       ]);
-      const user = (await db.query<any>('select id, email, name, settings from users where id = $1', [id]))[0];
-      return json(200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(signSession(id), req.secure) });
+      const user = (await db.query<any>('select id, email, name, settings, token_version from users where id = $1', [id]))[0];
+      return json(200, { user: publicUser(user) }, { 'Set-Cookie': sessionCookie(signSession(id, user.token_version ?? 1), req.secure) });
     }
     if (action === 'forgot-password' && method === 'POST') {
       const { email } = req.body ?? {};
       if (typeof email !== 'string' || !EMAIL_RE.test(email)) throw new HttpError(400, 'A valid email is required');
       const normalizedEmail = email.toLowerCase().trim();
+      checkRateLimit(`fp:${clientIp(req)}:${normalizedEmail}`, 8, 15 * 60 * 1000);
       const rows = await db.query<any>('select id, name, settings from users where email = $1', [normalizedEmail]);
       if (!rows[0]) {
         await new Promise((r) => setTimeout(r, 300));
-        throw new HttpError(404, 'No account found with that email');
+        return json(200, { ok: true, delivered: 'email' });
       }
       const code = String(Math.floor(100000 + Math.random() * 900000));
       const codeHash = await hashPassword(code);
       const settings = parseJsonCol(rows[0].settings) ?? {};
-      settings.__reset = { hash: codeHash, exp: Date.now() + 15 * 60 * 1000 };
+      settings.__reset = { hash: codeHash, exp: Date.now() + 15 * 60 * 1000, attempts: 0 };
       await db.query('update users set settings = $2::jsonb, updated_at = now() where id = $1', [rows[0].id, JSON.stringify(settings)]);
       if (isSmtpConfigured()) {
         await sendOtpEmail(normalizedEmail, rows[0].name, code);
@@ -258,36 +306,58 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       if (typeof code !== 'string' || !code.trim()) throw new HttpError(400, 'Reset code is required');
       if (typeof password !== 'string' || password.length < 8) throw new HttpError(400, 'Password must be at least 8 characters');
       const normalizedEmail = email.toLowerCase().trim();
+      checkRateLimit(`rp:${clientIp(req)}:${normalizedEmail}`, 12, 15 * 60 * 1000);
       const rows = await db.query<any>('select * from users where email = $1', [normalizedEmail]);
       const u = rows[0];
       const settings = u ? parseJsonCol(u.settings) ?? {} : {};
       const reset = settings.__reset;
-      if (!u || !reset || Date.now() > Number(reset.exp) || !(await verifyPassword(code.trim(), String(reset.hash)))) {
+      if (!u || !reset || Date.now() > Number(reset.exp)) {
+        await new Promise((r) => setTimeout(r, 300));
+        throw new HttpError(400, 'Invalid or expired reset code');
+      }
+      const ok = await verifyPassword(code.trim(), String(reset.hash));
+      if (!ok) {
+        const attempts = Number(reset.attempts ?? 0) + 1;
+        if (attempts >= 5) {
+          delete settings.__reset;
+          await db.query('update users set settings = $2::jsonb, updated_at = now() where id = $1', [u.id, JSON.stringify(settings)]);
+          throw new HttpError(429, 'Too many failed reset attempts. Please request a new code.');
+        }
+        settings.__reset = { ...reset, attempts };
+        await db.query('update users set settings = $2::jsonb, updated_at = now() where id = $1', [u.id, JSON.stringify(settings)]);
         await new Promise((r) => setTimeout(r, 300));
         throw new HttpError(400, 'Invalid or expired reset code');
       }
       delete settings.__reset;
       const newHash = await hashPassword(password);
-      await db.query('update users set password_hash = $2, settings = $3::jsonb, updated_at = now() where id = $1', [
+      const nextVer = Number(u.token_version ?? 1) + 1;
+      await db.query('update users set password_hash = $2, token_version = $3, settings = $4::jsonb, updated_at = now() where id = $1', [
         u.id,
         newHash,
+        nextVer,
         JSON.stringify(settings),
       ]);
-      return json(200, { user: publicUser({ ...u, settings }) }, { 'Set-Cookie': sessionCookie(signSession(u.id), req.secure) });
+      return json(200, { user: publicUser({ ...u, settings }) }, { 'Set-Cookie': sessionCookie(signSession(u.id, nextVer), req.secure) });
     }
     if (action === 'login' && method === 'POST') {
       const { email, password } = req.body ?? {};
-      const rows = typeof email === 'string'
-        ? await db.query<any>('select * from users where email = $1', [email.toLowerCase().trim()])
+      const normEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+      checkRateLimit(`login:${clientIp(req)}:${normEmail}`, 20, 15 * 60 * 1000);
+      const rows = normEmail
+        ? await db.query<any>('select * from users where email = $1', [normEmail])
         : [];
       const ok = rows[0] && typeof password === 'string' && (await verifyPassword(password, rows[0].password_hash));
       if (!ok) {
         await new Promise((r) => setTimeout(r, 400));
         throw new HttpError(401, 'Incorrect email or password');
       }
-      return json(200, { user: publicUser(rows[0]) }, { 'Set-Cookie': sessionCookie(signSession(rows[0].id), req.secure) });
+      return json(200, { user: publicUser(rows[0]) }, { 'Set-Cookie': sessionCookie(signSession(rows[0].id, rows[0].token_version ?? 1), req.secure) });
     }
     if (action === 'logout' && method === 'POST') {
+      const session = verifySession(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+      if (session && UUID_RE.test(session.sub)) {
+        await db.query('update users set token_version = token_version + 1 where id = $1', [session.sub]);
+      }
       return json(200, { ok: true }, { 'Set-Cookie': sessionCookie(null, req.secure) });
     }
     throw new HttpError(404, 'Not found');
@@ -312,11 +382,19 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
     }
     if (parts[1] === 'password' && method === 'POST') {
       const { current, next } = req.body ?? {};
-      const row = (await db.query<any>('select password_hash from users where id = $1', [uid]))[0];
+      const row = (await db.query<any>('select password_hash, token_version from users where id = $1', [uid]))[0];
       if (typeof current !== 'string' || !(await verifyPassword(current, row.password_hash))) throw new HttpError(400, 'Current password is incorrect');
       if (typeof next !== 'string' || next.length < 8) throw new HttpError(400, 'New password must be at least 8 characters');
-      await db.query('update users set password_hash = $2, updated_at = now() where id = $1', [uid, await hashPassword(next)]);
-      return json(200, { ok: true });
+      const nextVer = Number(row.token_version ?? 1) + 1;
+      await db.query('update users set password_hash = $2, token_version = $3, updated_at = now() where id = $1', [uid, await hashPassword(next), nextVer]);
+      return json(200, { ok: true }, { 'Set-Cookie': sessionCookie(signSession(uid, nextVer), req.secure) });
+    }
+    if (method === 'DELETE' && !parts[1]) {
+      const { password } = req.body ?? {};
+      const row = (await db.query<any>('select password_hash from users where id = $1', [uid]))[0];
+      if (typeof password !== 'string' || !(await verifyPassword(password, row.password_hash))) throw new HttpError(400, 'Password is incorrect');
+      await db.query('delete from users where id = $1', [uid]);
+      return json(200, { ok: true }, { 'Set-Cookie': sessionCookie(null, req.secure) });
     }
   }
 

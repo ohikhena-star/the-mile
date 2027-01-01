@@ -39,6 +39,7 @@ export const api = {
   bootstrap: () => request<{ user: User; data: Data }>('GET', '/bootstrap'),
   updateProfile: (b: { name?: string; settings?: unknown }) => request<{ user: User }>('PATCH', '/profile', b),
   changePassword: (b: { current: string; next: string }) => request('POST', '/profile/password', b),
+  deleteAccount: (b: { password: string }) => request('DELETE', '/profile', b),
   insert: (table: TableName, data: Row) => request<{ row: Row }>('POST', `/data/${table}`, data),
   update: (table: TableName, id: string, data: Partial<Row>) => request<{ row: Row }>('PATCH', `/data/${table}/${id}`, data),
   remove: (table: TableName, id: string) => request('DELETE', `/data/${table}/${id}`),

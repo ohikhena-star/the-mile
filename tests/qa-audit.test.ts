@@ -50,8 +50,13 @@ describe('Comprehensive QA Audit', () => {
     expect(login.body.user.name).toBe('QA Engineer');
   });
 
-  it('handles password reset edge cases and hides __reset from publicUser', async () => {
-    expect((await call('POST', '/auth/forgot-password', { email: 'missing@example.com' }, '')).status).toBe(404);
+  it('handles password reset edge cases, OTP lockout, session revocation, and hides __reset', async () => {
+    // Uniform 200 prevents account enumeration
+    const unknownFp = await call('POST', '/auth/forgot-password', { email: 'missing@example.com' }, '');
+    expect(unknownFp.status).toBe(200);
+    expect(unknownFp.body.resetCode).toBeUndefined();
+
+    const oldSessionCookie = cookie;
     const fp = await call('POST', '/auth/forgot-password', { email: 'qa@example.com' }, '');
     expect(fp.status).toBe(200);
     expect(fp.body.resetCode).toMatch(/^\d{6}$/);
@@ -61,12 +66,21 @@ describe('Comprehensive QA Audit', () => {
     expect(boot.status).toBe(200);
     expect(boot.body.user.settings.__reset).toBeUndefined();
 
-    // Wrong code fails
-    expect((await call('POST', '/auth/reset-password', { email: 'qa@example.com', code: '000000', password: 'newpassword123' }, '')).status).toBe(400);
+    // 5 failed OTP attempts lock out and invalidate the OTP
+    for (let i = 0; i < 4; i++) {
+      expect((await call('POST', '/auth/reset-password', { email: 'qa@example.com', code: '000000', password: 'newpassword123' }, '')).status).toBe(400);
+    }
+    expect((await call('POST', '/auth/reset-password', { email: 'qa@example.com', code: '000000', password: 'newpassword123' }, '')).status).toBe(429);
+    // Previously valid code is now invalidated
+    expect((await call('POST', '/auth/reset-password', { email: 'qa@example.com', code: fp.body.resetCode, password: 'newpassword123' }, '')).status).toBe(400);
 
-    // Valid code updates password
-    const rp = await call('POST', '/auth/reset-password', { email: 'qa@example.com', code: fp.body.resetCode, password: 'newpassword123' });
+    // Request a fresh OTP and complete reset
+    const fp2 = await call('POST', '/auth/forgot-password', { email: 'qa@example.com' }, '');
+    const rp = await call('POST', '/auth/reset-password', { email: 'qa@example.com', code: fp2.body.resetCode, password: 'newpassword123' });
     expect(rp.status).toBe(200);
+
+    // Old session cookie issued before reset is now revoked (401)
+    expect((await call('GET', '/bootstrap', undefined, oldSessionCookie)).status).toBe(401);
     expect((await call('POST', '/auth/login', { email: 'qa@example.com', password: 'password123' }, '')).status).toBe(401);
     expect((await call('POST', '/auth/login', { email: 'qa@example.com', password: 'newpassword123' })).status).toBe(200);
   });

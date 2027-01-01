@@ -31,13 +31,13 @@ function secret(): string {
 
 const b64url = (buf: Buffer | string) => Buffer.from(buf).toString('base64url');
 
-export function signSession(userId: string): string {
-  const payload = b64url(JSON.stringify({ sub: userId, exp: Date.now() + SESSION_DAYS * 864e5 }));
+export function signSession(userId: string, tokenVersion = 1): string {
+  const payload = b64url(JSON.stringify({ sub: userId, ver: tokenVersion, exp: Date.now() + SESSION_DAYS * 864e5 }));
   const sig = createHmac('sha256', secret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifySession(token: string | undefined): string | null {
+export function verifySession(token: string | undefined): { sub: string; ver: number } | null {
   if (!token) return null;
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return null;
@@ -48,7 +48,7 @@ export function verifySession(token: string | undefined): string | null {
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
     if (typeof data.sub !== 'string' || typeof data.exp !== 'number' || data.exp < Date.now()) return null;
-    return data.sub;
+    return { sub: data.sub, ver: typeof data.ver === 'number' ? data.ver : 1 };
   } catch {
     return null;
   }
