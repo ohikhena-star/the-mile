@@ -1,0 +1,62 @@
+import { useSyncExternalStore } from 'react';
+import type { Row } from './types';
+
+/** Global UI state for sheets/modals that can be opened from anywhere. */
+export interface QuickAddDefaults {
+  date?: string;
+  start_time?: string;
+  goal_id?: string;
+  project_id?: string;
+  category?: string;
+  parent_id?: string;
+}
+interface UiState {
+  quickAdd: QuickAddDefaults | null;
+  editTask: Row | null; // full task editing
+  editRecurring: Row | null;
+  itemKey: string | null; // detail sheet
+  reflection: { itemKey: string | null; reflectionId?: string; completing?: boolean } | null;
+  notifications: boolean;
+  fabAction: (() => void) | null;
+  celebration: { title: string; doneCount: number; totalCount: number } | null;
+}
+
+let state: UiState = { quickAdd: null, editTask: null, editRecurring: null, itemKey: null, reflection: null, notifications: false, fabAction: null, celebration: null };
+const listeners = new Set<() => void>();
+const set = (patch: Partial<UiState>) => {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+};
+
+export const ui = {
+  openQuickAdd: (d: QuickAddDefaults = {}) => set({ quickAdd: d }),
+  closeQuickAdd: () => set({ quickAdd: null }),
+  openTaskEditor: (t: Row) => set({ editTask: t }),
+  closeTaskEditor: () => set({ editTask: null }),
+  openRecurringEditor: (r: Row) => set({ editRecurring: r }),
+  closeRecurringEditor: () => set({ editRecurring: null }),
+  openItem: (key: string) => set({ itemKey: key }),
+  closeItem: () => set({ itemKey: null }),
+  openReflection: (itemKey: string | null, opts: { reflectionId?: string; completing?: boolean } = {}) => set({ reflection: { itemKey, ...opts } }),
+  closeReflection: () => set({ reflection: null }),
+  toggleNotifications: (v?: boolean) => set({ notifications: v ?? !state.notifications }),
+  setFabAction: (fn: (() => void) | null) => set({ fabAction: fn }),
+  triggerFab: () => (state.fabAction ? state.fabAction() : set({ quickAdd: {} })),
+  showCelebration: (c: { title: string; doneCount: number; totalCount: number }) => {
+    set({ celebration: c });
+    setTimeout(() => {
+      if (state.celebration?.title === c.title) set({ celebration: null });
+    }, 3500);
+  },
+  closeCelebration: () => set({ celebration: null }),
+};
+
+export function useUi<T>(sel: (s: UiState) => T): T {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => sel(state),
+  );
+}

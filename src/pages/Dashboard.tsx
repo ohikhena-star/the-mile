@@ -1,0 +1,87 @@
+import React, { useMemo, useState } from 'react';
+import { AgendaRow } from '@/components/AgendaRow';
+import { DesktopUtilities } from '@/components/Layout';
+import { WeekStrip } from '@/components/WeekStrip';
+import { Tabs } from '@/components/ui';
+import { fmtDate, today } from '@/lib/dates';
+import { agenda, isOpen, overdueTasks } from '@/lib/items';
+import { useData, useUser } from '@/lib/store';
+import { ui } from '@/lib/ui';
+
+export function Dashboard() {
+  const user = useUser();
+  const data = useData();
+  const t = today();
+  const [selectedDay, setSelectedDay] = useState(t);
+  const [taskTab, setTaskTab] = useState<'todo' | 'done' | 'overdue'>('todo');
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  const todayAll = useMemo(() => agenda(data, selectedDay, selectedDay, { includeBlocks: false }), [data, selectedDay]);
+  const todayPending = todayAll.filter((i) => isOpen(i.status));
+  const todayDone = todayAll.filter((i) => i.status === 'completed');
+  const overdue = useMemo(() => overdueTasks(data, t), [data, t]);
+
+  return (
+    <div className="space-y-4 max-w-3xl mx-auto">
+      {/* Greeting */}
+      <section className="flex items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="text-xs text-sub font-medium">{fmtDate(t, 'EEEE, d MMMM')}</p>
+          <p className="text-base sm:text-xl font-semibold tracking-tight text-ink">
+            {greeting}, {user?.name?.split(' ')[0]}
+          </p>
+        </div>
+        <DesktopUtilities />
+      </section>
+
+      {/* 7-day Week Strip */}
+      <WeekStrip selected={selectedDay} onSelect={setSelectedDay} />
+
+      {/* Today's Tasks Card */}
+      <section className="card p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1">
+            <Tabs
+              value={taskTab}
+              onChange={setTaskTab}
+              options={[
+                { value: 'todo', label: 'To do', count: todayPending.length },
+                { value: 'done', label: 'Completed', count: todayDone.length },
+                { value: 'overdue', label: 'Overdue', count: overdue.length },
+              ]}
+            />
+          </div>
+          <button type="button" onClick={() => ui.openQuickAdd({ date: selectedDay })} className="btn-ghost text-xs shrink-0">
+            + Add
+          </button>
+        </div>
+
+        {taskTab === 'todo' && (
+          todayPending.length === 0 ? (
+            <p className="text-xs text-sub py-6 text-center">No pending tasks for {selectedDay === t ? 'today' : fmtDate(selectedDay, 'd MMM')}.</p>
+          ) : (
+            <div className="space-y-2">{todayPending.map((item) => <AgendaRow key={item.key} item={item} />)}</div>
+          )
+        )}
+
+        {taskTab === 'done' && (
+          todayDone.length === 0 ? (
+            <p className="text-xs text-sub py-6 text-center">No completed tasks yet for this day.</p>
+          ) : (
+            <div className="space-y-2">{todayDone.map((item) => <AgendaRow key={item.key} item={item} />)}</div>
+          )
+        )}
+
+        {taskTab === 'overdue' && (
+          overdue.length === 0 ? (
+            <p className="text-xs text-sub py-6 text-center">Zero overdue tasks.</p>
+          ) : (
+            <div className="space-y-2">{overdue.map((item) => <AgendaRow key={item.key} item={item} showDate />)}</div>
+          )
+        )}
+      </section>
+    </div>
+  );
+}

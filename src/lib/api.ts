@@ -1,0 +1,46 @@
+import type { BatchOp, Data, Row, TableName, User } from './types';
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'x-os27': '1' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, 'Network error — check your connection and try again.');
+  }
+  let payload: any = null;
+  try {
+    payload = await res.json();
+  } catch {
+    /* empty */
+  }
+  if (!res.ok) throw new ApiError(res.status, payload?.error ?? `Request failed (${res.status})`);
+  return payload as T;
+}
+
+export const api = {
+  status: () => request<{ hasUser: boolean; user: User | null; db: string }>('GET', '/auth/status'),
+  setup: (b: { name: string; email: string; password: string }) => request<{ user: User }>('POST', '/auth/setup', b),
+  register: (b: { name: string; email: string; password: string }) => request<{ user: User }>('POST', '/auth/register', b),
+  login: (b: { email: string; password: string }) => request<{ user: User }>('POST', '/auth/login', b),
+  forgotPassword: (b: { email: string }) => request<{ ok: boolean; resetCode?: string }>('POST', '/auth/forgot-password', b),
+  resetPassword: (b: { email: string; code: string; password: string }) => request<{ user: User }>('POST', '/auth/reset-password', b),
+  logout: () => request('POST', '/auth/logout', {}),
+  bootstrap: () => request<{ user: User; data: Data }>('GET', '/bootstrap'),
+  updateProfile: (b: { name?: string; settings?: unknown }) => request<{ user: User }>('PATCH', '/profile', b),
+  changePassword: (b: { current: string; next: string }) => request('POST', '/profile/password', b),
+  insert: (table: TableName, data: Row) => request<{ row: Row }>('POST', `/data/${table}`, data),
+  update: (table: TableName, id: string, data: Partial<Row>) => request<{ row: Row }>('PATCH', `/data/${table}/${id}`, data),
+  remove: (table: TableName, id: string) => request('DELETE', `/data/${table}/${id}`),
+  batch: (ops: BatchOp[]) => request('POST', '/batch', { ops }),
+};

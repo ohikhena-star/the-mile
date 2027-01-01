@@ -1,0 +1,314 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Icon } from '@iconify/react';
+import { ArrowDownLeft, ArrowUpRight, Plus, Trash2 } from 'lucide-react';
+import { Badge, EmptyState, Modal, PageHeader, ProgressBar } from '@/components/ui';
+import { Select } from '@/components/Select';
+import { DateField } from '@/components/DateTimePickers';
+import { naira } from '@/lib/constants';
+import { fmtDate, monthRange, MONTHS, today } from '@/lib/dates';
+import { annualSavingsProgress, monthlySavings, savingsTotals } from '@/lib/stats';
+import { db, toast, useData, useSettings } from '@/lib/store';
+import { ui } from '@/lib/ui';
+import type { Row } from '@/lib/types';
+
+export function Finance() {
+  const data = useData();
+  const settings = useSettings();
+  const t = today();
+  const curMonth = Number(t.slice(5, 7));
+  const mRange = monthRange(2027, curMonth);
+
+  const account = data.financial_accounts[0];
+  const annualGoal = data.financial_goals.find((g) => g.kind === 'savings');
+  const dedicatedGoals = useMemo(() => data.financial_goals.filter((g) => g.kind !== 'savings'), [data.financial_goals]);
+
+  const [txModal, setTxModal] = useState<'deposit' | 'withdrawal' | null>(null);
+  const [txForm, setTxForm] = useState({ tx_date: t, amount: '', goal_id: '', note: '' });
+  const [editGoal, setEditGoal] = useState<Partial<Row> | null>(null);
+
+  useEffect(() => {
+    ui.setFabAction(() => setTxModal('deposit'));
+    return () => ui.setFabAction(null);
+  }, []);
+
+  const totalBalance = useMemo(() => savingsTotals(data).net, [data]);
+  const monthStats = useMemo(() => savingsTotals(data, { from: mRange.from, to: mRange.to }), [data, mRange]);
+  const annualStats = useMemo(() => annualSavingsProgress(data, settings), [data, settings]);
+  const monthlyTarget = settings?.savings?.monthly ?? 70000;
+  const monthPct = monthlyTarget ? Math.max(0, Math.min(100, Math.round((monthStats.net / monthlyTarget) * 100))) : 0;
+
+  const unallocatedBalance = useMemo(() => savingsTotals(data, { goalId: null }).net + (annualGoal ? savingsTotals(data, { goalId: annualGoal.id }).net : 0), [data, annualGoal]);
+
+  const byMonth = useMemo(() => monthlySavings(data, 2027), [data]);
+  const history = useMemo(
+    () => [...data.savings_transactions].sort((a, b) => b.tx_date.localeCompare(a.tx_date) || (b.created_at ?? '').localeCompare(a.created_at ?? '')),
+    [data.savings_transactions],
+  );
+
+  async function submitTx(e: React.FormEvent) {
+    e.preventDefault();
+    if (!account || !txModal || !txForm.amount) return;
+    await db.insert('savings_transactions', {
+      account_id: account.id,
+      goal_id: txForm.goal_id || null,
+      tx_date: txForm.tx_date || t,
+      type: txModal,
+      amount: Number(txForm.amount),
+      note: txForm.note || null,
+    });
+    setTxModal(null);
+    setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' });
+    toast(txModal === 'deposit' ? 'Deposit recorded' : 'Withdrawal recorded', { tone: 'success' });
+  }
+
+  async function saveGoal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editGoal?.name?.trim()) return;
+    const payload = {
+      name: editGoal.name.trim(),
+      kind: editGoal.kind || 'other',
+      target_amount: editGoal.target_amount ? Number(editGoal.target_amount) : null,
+      target_date: editGoal.target_date || null,
+      is_alternative: !!editGoal.is_alternative,
+      notes: editGoal.notes || null,
+    };
+    if (editGoal.id) await db.update('financial_goals', editGoal.id, payload);
+    else await db.insert('financial_goals', payload);
+    setEditGoal(null);
+    toast(editGoal.id ? 'Financial goal updated' : 'Financial goal added', { tone: 'success' });
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Finance"
+        subtitle="Personal savings, Car Purchase Fund & Gold alternative — funds stay strictly separated"
+        actions={
+          <>
+            <button type="button" onClick={() => setTxModal('withdrawal')} className="btn-secondary text-xs">
+              <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
+            </button>
+            <button type="button" onClick={() => setTxModal('deposit')} className="btn-primary hidden md:inline-flex text-xs">
+              <Plus className="w-4 h-4" /> Record deposit
+            </button>
+          </>
+        }
+      />
+
+      {/* Top Savings Summary */}
+      <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
+        <div className="card p-4 sm:p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-sub">
+            <span>Current total balance</span>
+            <Icon icon="solar:wallet-money-bold-duotone" className="w-4 h-4 text-ink" />
+          </div>
+          <p className="text-xl sm:text-2xl font-semibold text-ink">{naira(totalBalance)}</p>
+          <p className="text-[11px] text-sub">General savings: {naira(unallocatedBalance)}</p>
+        </div>
+
+        <div className="card p-4 sm:p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-sub">
+            <span>{MONTHS[curMonth - 1]} savings</span>
+            <span>Target {naira(monthlyTarget)}</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-semibold text-ink">{naira(monthStats.net)}</p>
+          <ProgressBar value={monthPct} className="h-1.5" />
+          <p className="text-[11px] text-sub">{monthPct}% of monthly target</p>
+        </div>
+
+        <div className="card p-4 sm:p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-sub">
+            <span>2027 annual progress</span>
+            <span>Target {naira(annualStats.target)}</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-semibold text-ink">{naira(annualStats.net)}</p>
+          <ProgressBar value={annualStats.pct} className="h-1.5" />
+          <p className="text-[11px] text-sub">{annualStats.pct}% of ₦840,000 target</p>
+        </div>
+      </div>
+
+      {/* Dedicated Financial Goals (Car, Gold & Custom) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-ink">Financial goals</h2>
+          <button
+            type="button"
+            onClick={() => setEditGoal({ name: '', kind: 'other', target_amount: '', target_date: '', is_alternative: false, notes: '' })}
+            className="btn-secondary text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" /> New goal
+          </button>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-3.5 sm:gap-4">
+          {dedicatedGoals.map((g) => {
+            const bal = savingsTotals(data, { goalId: g.id }).net;
+            const iconName = g.kind === 'car' ? 'solar:wheel-bold-duotone' : g.kind === 'gold' ? 'solar:coins-bold-duotone' : 'solar:target-bold-duotone';
+            const remaining = g.target_amount ? naira(Math.max(0, Number(g.target_amount) - bal)) : 'Set target';
+            return (
+              <div key={g.id} className="card p-4 sm:p-5 space-y-3 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                      <Icon icon={iconName} className="w-4 h-4 text-ink" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-ink truncate">{g.name}</h3>
+                    {g.is_alternative && <Badge>Alternative</Badge>}
+                  </div>
+                  <button type="button" onClick={() => setEditGoal(g)} className="btn-secondary text-xs shrink-0">Edit</button>
+                </div>
+
+                {g.notes && <p className="text-xs text-sub">{g.notes}</p>}
+
+                <div className="grid grid-cols-3 gap-2 text-xs bg-canvas rounded-xl p-3 border border-line/60">
+                  <div><p className="text-sub font-normal">Balance</p><p className="font-semibold text-ink mt-0.5">{naira(bal)}</p></div>
+                  <div><p className="text-sub font-normal">Target</p><p className="font-semibold text-ink mt-0.5">{g.target_amount ? naira(g.target_amount) : '—'}</p></div>
+                  <div><p className="text-sub font-normal">Remaining</p><p className="font-semibold text-ink mt-0.5">{remaining}</p></div>
+                </div>
+
+                {g.target_amount && (
+                  <ProgressBar value={(bal / Number(g.target_amount)) * 100} className="h-1.5" />
+                )}
+
+                <div className="flex items-center justify-between text-xs text-sub pt-0.5">
+                  <span>{g.target_date ? `Target: ${fmtDate(g.target_date, 'd MMM yyyy')}` : 'Ring-fenced fund'}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setTxForm({ tx_date: t, amount: '', goal_id: g.id, note: '' }); setTxModal('deposit'); }}
+                    className="font-medium text-ink hover:underline"
+                  >
+                    + Allocate deposit
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Monthly Breakdown & Notes */}
+      <div className="grid lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 card p-5 space-y-3">
+          <h2 className="text-base font-semibold">Savings history</h2>
+          {history.length === 0 ? (
+            <EmptyState variant="finance" title="No savings transactions yet" hint="Record your first deposit or withdrawal to track your 2027 savings." />
+          ) : (
+            <div className="divide-y divide-line/60">
+              {history.map((tx) => {
+                const g = data.financial_goals.find((x) => x.id === tx.goal_id);
+                return (
+                  <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${tx.type === 'deposit' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                        {tx.type === 'deposit' ? <ArrowDownLeft className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink truncate">{tx.note || (tx.type === 'deposit' ? 'Deposit' : 'Withdrawal')}</p>
+                        <p className="text-[11px] text-sub">{fmtDate(tx.tx_date, 'd MMM yyyy')}{g ? ` · ${g.name}` : ' · General savings'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`font-semibold ${tx.type === 'deposit' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        {tx.type === 'deposit' ? '+' : '−'}{naira(tx.amount)}
+                      </span>
+                      <button type="button" onClick={() => db.remove('savings_transactions', tx.id)} className="text-faint hover:text-rose-600">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <div className="card p-5 space-y-3">
+            <h2 className="text-base font-semibold">2027 monthly log</h2>
+            <div className="grid grid-cols-3 sm:grid-cols-2 gap-2">
+              {byMonth.map((m) => (
+                <div key={m.month} className="p-2 rounded-xl bg-canvas border border-line/60 flex items-center justify-between text-xs">
+                  <span className="text-sub">{MONTHS[m.month - 1].slice(0, 3)}</span>
+                  <span className={m.net >= monthlyTarget ? 'font-semibold text-emerald-700' : 'text-ink'}>{naira(m.net)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {account && (
+            <div className="card p-5 space-y-2">
+              <h2 className="text-sm font-semibold">Financial notes</h2>
+              <textarea
+                rows={4}
+                className="field resize-none"
+                defaultValue={account.notes ?? ''}
+                onBlur={(e) => db.update('financial_accounts', account.id, { notes: e.target.value })}
+                placeholder="Notes on savings, car vs gold decision, budgets…"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Transaction Modal */}
+      <Modal open={!!txModal} onClose={() => setTxModal(null)} title={txModal === 'deposit' ? 'Record deposit' : 'Record withdrawal'}>
+        <form onSubmit={submitTx} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div><label className="label">Date</label><DateField value={txForm.tx_date} onChange={(v) => setTxForm({ ...txForm, tx_date: v })} /></div>
+            <div><label className="label">Amount (₦)</label><input type="number" min={1} className="field" required value={txForm.amount} onChange={(e) => setTxForm({ ...txForm, amount: e.target.value })} /></div>
+          </div>
+          <div>
+            <label className="label">Allocate to</label>
+            <Select
+              value={txForm.goal_id}
+              onChange={(v) => setTxForm({ ...txForm, goal_id: v })}
+              options={[{ value: '', label: 'General 2027 savings' }, ...data.financial_goals.map((g) => ({ value: g.id, label: g.name }))]}
+            />
+          </div>
+          <div><label className="label">Note</label><input className="field" value={txForm.note} onChange={(e) => setTxForm({ ...txForm, note: e.target.value })} placeholder="e.g. January salary savings" /></div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setTxModal(null)} className="btn-secondary">Cancel</button>
+            <button type="submit" className="btn-primary">Save</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Create / Edit Financial Goal Modal */}
+      <Modal open={!!editGoal} onClose={() => setEditGoal(null)} title={editGoal?.id ? `Edit ${editGoal.name}` : 'New financial goal'}>
+        {editGoal && (
+          <form onSubmit={saveGoal} className="space-y-3">
+            <div><label className="label">Goal name</label><input className="field" required value={editGoal.name ?? ''} onChange={(e) => setEditGoal({ ...editGoal, name: e.target.value })} placeholder="e.g. Emergency fund" /></div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div><label className="label">Target amount (₦)</label><input type="number" min={0} className="field" value={editGoal.target_amount ?? ''} onChange={(e) => setEditGoal({ ...editGoal, target_amount: e.target.value })} /></div>
+              <div><label className="label">Target date</label><DateField value={editGoal.target_date ?? ''} onChange={(v) => setEditGoal({ ...editGoal, target_date: v })} /></div>
+            </div>
+            <div><label className="label">Notes</label><textarea rows={3} className="field resize-none" value={editGoal.notes ?? ''} onChange={(e) => setEditGoal({ ...editGoal, notes: e.target.value })} /></div>
+            <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+              <input type="checkbox" checked={!!editGoal.is_alternative} onChange={(e) => setEditGoal({ ...editGoal, is_alternative: e.target.checked })} />
+              Mark as alternative goal
+            </label>
+            <div className="flex items-center justify-between pt-2">
+              {editGoal.id && !['car', 'gold'].includes(editGoal.kind ?? '') ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await db.remove('financial_goals', editGoal.id!);
+                    setEditGoal(null);
+                    toast('Goal removed');
+                  }}
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              ) : <span />}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditGoal(null)} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary">Save</button>
+              </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}

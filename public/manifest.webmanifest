@@ -1,0 +1,17 @@
+{
+  "name": "The Mile",
+  "short_name": "The Mile",
+  "description": "The Mile — 2027 personal goals, tasks, Omeu HQ, habits, finance & reflection system.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#fafafa",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,702 @@
+import React, { useEffect, useState } from 'react';
+import { Calendar, Check, Copy, Edit3, ExternalLink, MessageSquarePlus, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
+import { Select } from './Select';
+import { DateField, TimeField } from './DateTimePickers';
+import { CATEGORIES, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
+import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
+import { findItem, subtasksOf } from '@/lib/items';
+import { duplicateTask, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
+import { REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
+import { describeRule, FREQ_LABEL, type Freq } from '@/lib/recurrence';
+import { db, toast, useData } from '@/lib/store';
+import { ui, useUi } from '@/lib/ui';
+import type { Row, TaskStatus } from '@/lib/types';
+
+/* ------------------------------------------------------------------ */
+/* 1. Fast Quick Add                                                   */
+/* ------------------------------------------------------------------ */
+export function QuickAddModal() {
+  const defaults = useUi((s) => s.quickAdd);
+  const data = useData();
+
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('personal');
+  const [priority, setPriority] = useState('medium');
+  const [dueDate, setDueDate] = useState(today());
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const [goalId, setGoalId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [isRec, setIsRec] = useState(false);
+  const [freq, setFreq] = useState<Freq>('daily');
+  const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!defaults) return;
+    setTitle('');
+    setCategory(defaults.category ?? 'personal');
+    setPriority('medium');
+    setDueDate(defaults.date ?? today());
+    setStartTime(defaults.start_time ?? '');
+    setEndTime('');
+    setGoalId(defaults.goal_id ?? '');
+    setProjectId(defaults.project_id ?? '');
+    setIsRec(false);
+    setFreq('daily');
+  }, [defaults]);
+
+  if (!defaults) return null;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    try {
+      if (isRec && !defaults?.parent_id) {
+        const row = await db.insert('recurring_tasks', {
+          title: title.trim(),
+          category,
+          priority,
+          start_date: dueDate || today(),
+          start_time: startTime || null,
+          end_time: endTime || null,
+          freq,
+          interval: 1,
+          weekdays: freq === 'weekly' || freq === 'custom' ? weekdays : freq === 'weekdays' ? [1, 2, 3, 4, 5] : [],
+          goal_id: goalId || null,
+          project_id: projectId || null,
+          active: true,
+        });
+        if (row) toast('Recurring task created', { tone: 'success' });
+      } else {
+        const row = await db.insert('tasks', {
+          parent_id: defaults?.parent_id || null,
+          title: title.trim(),
+          category,
+          priority,
+          due_date: dueDate || null,
+          start_time: startTime || null,
+          end_time: endTime || null,
+          goal_id: goalId || null,
+          project_id: projectId || null,
+          status: 'not_started',
+        });
+        if (row) toast('Task added', { tone: 'success' });
+      }
+      ui.closeQuickAdd();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={!!defaults} onClose={() => ui.closeQuickAdd()} title={defaults.parent_id ? 'New subtask' : 'Quick add task'}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <input
+            className="field font-medium"
+            required
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="What needs to get done?"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label">Category</label>
+            <Select value={category} onChange={setCategory} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+          </div>
+          <div>
+            <label className="label">Priority</label>
+            <Select value={priority} onChange={setPriority} options={PRIORITIES} />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="label">{isRec ? 'Starts' : 'Due date'}</label>
+            <DateField value={dueDate} onChange={setDueDate} />
+          </div>
+          <div className="grid grid-cols-2 sm:contents gap-3">
+            <div>
+              <label className="label">Start time</label>
+              <TimeField value={startTime} onChange={setStartTime} />
+            </div>
+            <div>
+              <label className="label">End time</label>
+              <TimeField value={endTime} onChange={setEndTime} />
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="label">Goal</label>
+            <Select
+              value={goalId}
+              onChange={setGoalId}
+              options={[{ value: '', label: 'None' }, ...data.goals.filter((g) => g.status !== 'archived').map((g) => ({ value: g.id, label: g.title }))]}
+            />
+          </div>
+          <div>
+            <label className="label">Project</label>
+            <Select
+              value={projectId}
+              onChange={setProjectId}
+              options={[{ value: '', label: 'None' }, ...data.projects.map((p) => ({ value: p.id, label: p.name }))]}
+            />
+          </div>
+        </div>
+
+        {!defaults.parent_id && (
+          <div className="pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+              <input type="checkbox" checked={isRec} onChange={(e) => setIsRec(e.target.checked)} className="rounded" />
+              Repeat on a schedule
+            </label>
+            {isRec && (
+              <div className="mt-2.5 p-3 rounded-xl bg-canvas border border-line space-y-2.5">
+                <Select
+                  value={freq}
+                  onChange={(v) => setFreq(v as Freq)}
+                  options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
+                />
+                {(freq === 'weekly' || freq === 'custom') && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setWeekdays((w) => (w.includes(i) ? w.filter((x) => x !== i) : [...w, i]))}
+                        className={`px-2.5 py-1 rounded-full text-xs border ${weekdays.includes(i) ? 'bg-ink text-surface border-ink' : 'bg-surface text-sub border-line'}`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
+          <button type="button" onClick={() => ui.closeQuickAdd()} className="btn-secondary">Cancel</button>
+          <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Create task'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Full Task Editor                                                 */
+/* ------------------------------------------------------------------ */
+export function TaskEditorModal() {
+  const task = useUi((s) => s.editTask);
+  const data = useData();
+  const [form, setForm] = useState<Record<string, any>>({});
+  const [linkInput, setLinkInput] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!task) return;
+    setForm({
+      title: task.title ?? '',
+      description: task.description ?? '',
+      category: task.category ?? 'personal',
+      priority: task.priority ?? 'medium',
+      status: task.status ?? 'not_started',
+      start_date: task.start_date ?? '',
+      due_date: task.due_date ?? '',
+      start_time: hhmm(task.start_time),
+      end_time: hhmm(task.end_time),
+      goal_id: task.goal_id ?? '',
+      project_id: task.project_id ?? '',
+      reminder_minutes: task.reminder_minutes ?? '',
+      reflection_kind: task.reflection_kind ?? '',
+      notes: task.notes ?? '',
+      links: Array.isArray(task.links) ? task.links : [],
+    });
+    setLinkInput('');
+  }, [task]);
+
+  if (!task) return null;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!task) return;
+    setBusy(true);
+    try {
+      await db.update('tasks', task.id, {
+        ...form,
+        start_date: form.start_date || null,
+        due_date: form.due_date || null,
+        start_time: form.start_time || null,
+        end_time: form.end_time || null,
+        goal_id: form.goal_id || null,
+        project_id: form.project_id || null,
+        reminder_minutes: form.reminder_minutes === '' ? null : Number(form.reminder_minutes),
+        reflection_kind: form.reflection_kind || null,
+      });
+      toast('Task updated', { tone: 'success' });
+      ui.closeTaskEditor();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={!!task} onClose={() => ui.closeTaskEditor()} title="Edit task" wide>
+      <form onSubmit={save} className="space-y-3.5">
+        <div>
+          <label className="label">Title</label>
+          <input className="field font-medium" required value={form.title ?? ''} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        </div>
+        <div>
+          <label className="label">Description</label>
+          <textarea rows={2} className="field resize-none" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
+          <div>
+            <label className="label">Category</label>
+            <Select value={form.category ?? 'personal'} onChange={(v) => setForm({ ...form, category: v })} options={CATEGORIES.map((c) => ({ value: c.value, label: c.label }))} />
+          </div>
+          <div>
+            <label className="label">Priority</label>
+            <Select value={form.priority ?? 'medium'} onChange={(v) => setForm({ ...form, priority: v })} options={PRIORITIES} />
+          </div>
+          <div>
+            <label className="label">Status</label>
+            <Select value={form.status ?? 'not_started'} onChange={(v) => setForm({ ...form, status: v })} options={TASK_STATUSES} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label className="label">Start date</label>
+            <DateField value={form.start_date ?? ''} onChange={(v) => setForm({ ...form, start_date: v })} />
+          </div>
+          <div>
+            <label className="label">Due date</label>
+            <DateField value={form.due_date ?? ''} onChange={(v) => setForm({ ...form, due_date: v })} />
+          </div>
+          <div>
+            <label className="label">Start time</label>
+            <TimeField value={form.start_time ?? ''} onChange={(v) => setForm({ ...form, start_time: v })} />
+          </div>
+          <div>
+            <label className="label">End time</label>
+            <TimeField value={form.end_time ?? ''} onChange={(v) => setForm({ ...form, end_time: v })} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="label">Associated goal</label>
+            <Select value={form.goal_id ?? ''} onChange={(v) => setForm({ ...form, goal_id: v })} options={[{ value: '', label: 'None' }, ...data.goals.map((g) => ({ value: g.id, label: g.title }))]} />
+          </div>
+          <div>
+            <label className="label">Associated project</label>
+            <Select value={form.project_id ?? ''} onChange={(v) => setForm({ ...form, project_id: v })} options={[{ value: '', label: 'None' }, ...data.projects.map((p) => ({ value: p.id, label: p.name }))]} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="label">Reminder (mins before)</label>
+            <input type="number" min={0} className="field" value={form.reminder_minutes ?? ''} onChange={(e) => setForm({ ...form, reminder_minutes: e.target.value })} placeholder="Default" />
+          </div>
+          <div>
+            <label className="label">Reflection template</label>
+            <Select value={form.reflection_kind ?? ''} onChange={(v) => setForm({ ...form, reflection_kind: v })} options={[{ value: '', label: 'Auto (from category)' }, ...REFLECTION_KINDS.map((k) => ({ value: k.value, label: k.label }))]} />
+          </div>
+        </div>
+        <div>
+          <label className="label">Links / attachments</label>
+          <div className="flex gap-2 mb-2">
+            <input className="field" value={linkInput} onChange={(e) => setLinkInput(e.target.value)} placeholder="https://…" />
+            <button
+              type="button"
+              className="btn-secondary shrink-0"
+              onClick={() => {
+                if (!linkInput.trim()) return;
+                setForm({ ...form, links: [...(form.links ?? []), linkInput.trim()] });
+                setLinkInput('');
+              }}
+            >
+              Add
+            </button>
+          </div>
+          {(form.links ?? []).length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {form.links.map((l: string, i: number) => (
+                <span key={i} className="inline-flex items-center gap-1.5 text-xs bg-muted px-2.5 py-1 rounded-full">
+                  <span className="truncate max-w-[200px]">{l}</span>
+                  <button type="button" onClick={() => setForm({ ...form, links: form.links.filter((_: string, j: number) => j !== i) })} className="text-sub hover:text-ink">×</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div>
+          <label className="label">Notes</label>
+          <textarea rows={3} className="field resize-none" value={form.notes ?? ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
+          <button type="button" onClick={() => ui.closeTaskEditor()} className="btn-secondary">Cancel</button>
+          <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save changes'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Recurring Rule Editor                                            */
+/* ------------------------------------------------------------------ */
+export function RecurringEditorModal() {
+  const rec = useUi((s) => s.editRecurring);
+  const data = useData();
+  const [form, setForm] = useState<Record<string, any>>({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!rec) return;
+    setForm({
+      title: rec.title ?? '',
+      description: rec.description ?? '',
+      category: rec.category ?? 'personal',
+      priority: rec.priority ?? 'medium',
+      freq: rec.freq ?? 'daily',
+      interval: rec.interval ?? 1,
+      weekdays: Array.isArray(rec.weekdays) ? rec.weekdays : [],
+      month_day: rec.month_day ?? '',
+      start_date: rec.start_date ?? today(),
+      end_date: rec.end_date ?? '',
+      start_time: hhmm(rec.start_time),
+      end_time: hhmm(rec.end_time),
+      goal_id: rec.goal_id ?? '',
+      active: rec.active !== false,
+    });
+  }, [rec]);
+
+  if (!rec) return null;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rec) return;
+    setBusy(true);
+    try {
+      await db.update('recurring_tasks', rec.id, {
+        ...form,
+        interval: Math.max(1, Number(form.interval) || 1),
+        month_day: form.month_day === '' ? null : Number(form.month_day),
+        end_date: form.end_date || null,
+        start_time: form.start_time || null,
+        end_time: form.end_time || null,
+        goal_id: form.goal_id || null,
+      });
+      toast('Schedule updated', { tone: 'success' });
+      ui.closeRecurringEditor();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={!!rec} onClose={() => ui.closeRecurringEditor()} title="Edit recurring schedule" wide>
+      <form onSubmit={save} className="space-y-3.5">
+        <div>
+          <label className="label">Title</label>
+          <input className="field font-medium" required value={form.title ?? ''} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
+          <div>
+            <label className="label">Frequency</label>
+            <select className="field" value={form.freq ?? 'daily'} onChange={(e) => setForm({ ...form, freq: e.target.value })}>
+              {(Object.keys(FREQ_LABEL) as Freq[]).map((f) => <option key={f} value={f}>{FREQ_LABEL[f]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label">Every N</label>
+            <input type="number" min={1} className="field" value={form.interval ?? 1} onChange={(e) => setForm({ ...form, interval: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Priority</label>
+            <select className="field" value={form.priority ?? 'medium'} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
+              {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </select>
+          </div>
+        </div>
+        {(form.freq === 'weekly' || form.freq === 'custom') && (
+          <div>
+            <label className="label">Days of week</label>
+            <div className="flex flex-wrap gap-1.5">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => {
+                const days: number[] = form.weekdays ?? [];
+                const active = days.includes(i);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setForm({ ...form, weekdays: active ? days.filter((x) => x !== i) : [...days, i] })}
+                    className={`px-3 py-1 rounded-full text-xs border ${active ? 'bg-ink text-surface border-ink' : 'bg-canvas text-sub border-line'}`}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label className="label">Start date</label>
+            <input type="date" className="field" value={form.start_date ?? ''} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">End date</label>
+            <input type="date" className="field" value={form.end_date ?? ''} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">Start time</label>
+            <input type="time" className="field" value={form.start_time ?? ''} onChange={(e) => setForm({ ...form, start_time: e.target.value })} />
+          </div>
+          <div>
+            <label className="label">End time</label>
+            <input type="time" className="field" value={form.end_time ?? ''} onChange={(e) => setForm({ ...form, end_time: e.target.value })} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="label">Goal</label>
+            <select className="field" value={form.goal_id ?? ''} onChange={(e) => setForm({ ...form, goal_id: e.target.value })}>
+              <option value="">None</option>
+              {data.goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+            </select>
+          </div>
+          <div className="flex items-end pb-2">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+              <input type="checkbox" checked={!!form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+              Active schedule
+            </label>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
+          <button type="button" onClick={() => ui.closeRecurringEditor()} className="btn-secondary">Cancel</button>
+          <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save schedule'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Item Detail Sheet (Task or Occurrence)                           */
+/* ------------------------------------------------------------------ */
+export function ItemDetailModal() {
+  const key = useUi((s) => s.itemKey);
+  const data = useData();
+  const item = key ? findItem(data, key) : null;
+  const [reschedDate, setReschedDate] = useState('');
+  const [subTitle, setSubTitle] = useState('');
+
+  useEffect(() => {
+    if (item) setReschedDate(item.date);
+    setSubTitle('');
+  }, [key]);
+
+  if (!key || !item) return null;
+
+  const goal = item.goalId ? data.goals.find((g) => g.id === item.goalId) : null;
+  const project = item.projectId ? data.projects.find((p) => p.id === item.projectId) : null;
+  const subs = item.kind === 'task' ? subtasksOf(data, item.task!.id) : [];
+  const refls = reflectionsFor(item);
+  const links: string[] = item.kind === 'task' && Array.isArray(item.task?.links) ? item.task!.links : [];
+
+  async function addSub(e: React.FormEvent) {
+    e.preventDefault();
+    if (!subTitle.trim() || item?.kind !== 'task') return;
+    await db.insert('tasks', {
+      parent_id: item.task!.id,
+      title: subTitle.trim(),
+      category: item.category,
+      priority: 'medium',
+      status: 'not_started',
+    });
+    setSubTitle('');
+  }
+
+  return (
+    <Modal open={!!key} onClose={() => ui.closeItem()} title={item.title} subtitle={item.kind === 'occurrence' ? `Recurring · ${describeRule(item.rec!)}` : 'Task'} wide>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <CategoryPill category={item.category} />
+          <Badge>{label(PRIORITIES, item.priority)} priority</Badge>
+          {item.date && <Badge><Calendar className="w-3 h-3" /> {fmtDate(item.date, 'EEE, d MMM yyyy')}</Badge>}
+          {item.startTime && <Badge>{fmtTime(item.startTime)}{item.endTime ? ` – ${fmtTime(item.endTime)}` : ''}</Badge>}
+          {goal && <Badge tone="dark">{goal.title}</Badge>}
+          {project && <Badge>{project.name}</Badge>}
+        </div>
+
+        {(item.task?.description || item.rec?.description) && (
+          <p className="text-sm text-sub bg-canvas rounded-2xl p-3 border border-line/60">
+            {item.task?.description || item.rec?.description}
+          </p>
+        )}
+
+        {/* Status & Reschedule */}
+        <div className="grid sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-canvas border border-line/60">
+          <div>
+            <label className="label">Status</label>
+            <Select
+              value={item.status}
+              onChange={(v) => {
+                const next = v as TaskStatus;
+                if (next === 'completed') ui.openReflection(item.key, { completing: true });
+                else setStatus(item, next);
+              }}
+              options={TASK_STATUSES}
+            />
+          </div>
+          <div>
+            <label className="label">Reschedule date</label>
+            <div className="flex gap-2">
+              <DateField value={reschedDate} onChange={setReschedDate} />
+              <button
+                type="button"
+                className="btn-secondary shrink-0"
+                onClick={() => reschedDate && reschedule(item, reschedDate).then((ok) => ok && toast('Rescheduled', { tone: 'success' }))}
+              >
+                Move
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Subtasks (one-off tasks) */}
+        {item.kind === 'task' && (
+          <div>
+            <p className="label mb-1.5">Subtasks ({subs.filter((s) => s.status === 'completed').length}/{subs.length})</p>
+            <div className="space-y-1.5 mb-2">
+              {subs.map((st) => {
+                const done = st.status === 'completed';
+                return (
+                  <div key={st.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-canvas border border-line/60">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CheckCircle
+                        size="sm"
+                        checked={done}
+                        category={item.category}
+                        onClick={() => db.update('tasks', st.id, { status: done ? 'not_started' : 'completed' })}
+                      />
+                      <span className={`text-xs truncate ${done ? 'line-through text-sub' : 'text-ink'}`}>{st.title}</span>
+                    </div>
+                    <button type="button" onClick={() => db.remove('tasks', st.id)} className="text-faint hover:text-rose-600 text-xs">×</button>
+                  </div>
+                );
+              })}
+            </div>
+            <form onSubmit={addSub} className="flex gap-2">
+              <input className="field" value={subTitle} onChange={(e) => setSubTitle(e.target.value)} placeholder="Add a subtask…" />
+              <button type="submit" className="btn-secondary shrink-0"><Plus className="w-3.5 h-3.5" /> Add</button>
+            </form>
+          </div>
+        )}
+
+        {/* Links & Notes */}
+        {links.length > 0 && (
+          <div>
+            <p className="label">Links</p>
+            <div className="flex flex-wrap gap-2">
+              {links.map((l, i) => (
+                <a key={i} href={l} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-ink underline bg-muted px-2.5 py-1 rounded-full">
+                  <ExternalLink className="w-3 h-3" /> {l}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+        {item.task?.notes && (
+          <div>
+            <p className="label">Notes</p>
+            <p className="text-xs text-ink whitespace-pre-wrap bg-canvas rounded-xl p-3 border border-line/60">{item.task.notes}</p>
+          </div>
+        )}
+
+        {/* Reflections */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <p className="label mb-0">Reflections ({refls.length})</p>
+            <button type="button" onClick={() => ui.openReflection(item.key)} className="btn-ghost text-xs">
+              <MessageSquarePlus className="w-3.5 h-3.5" /> Add reflection
+            </button>
+          </div>
+          {refls.length === 0 ? (
+            <p className="text-xs text-sub">No reflections recorded for this item yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {refls.map((r: Row) => {
+                const meta = reflectionKind(r.kind);
+                return (
+                  <div key={r.id} className="p-3 rounded-2xl bg-canvas border border-line/60 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-ink">{meta.label} · {fmtDate(r.entry_date, 'd MMM yyyy')}</span>
+                      <button type="button" onClick={() => ui.openReflection(item.key, { reflectionId: r.id })} className="text-xs text-sub hover:text-ink underline">
+                        Edit
+                      </button>
+                    </div>
+                    {meta.prompts.map((p) =>
+                      r.answers?.[p.key] ? (
+                        <div key={p.key} className="text-xs">
+                          <span className="text-sub">{p.label}: </span>
+                          <span className="text-ink">{String(r.answers[p.key])}</span>
+                        </div>
+                      ) : null,
+                    )}
+                    {r.note && <p className="text-xs text-sub pt-1 border-t border-line/50">{r.note}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line/60">
+          <div className="flex flex-wrap gap-2">
+            {item.kind === 'task' ? (
+              <>
+                <button type="button" onClick={() => { ui.closeItem(); ui.openTaskEditor(item.task!); }} className="btn-secondary text-xs">
+                  <Edit3 className="w-3.5 h-3.5" /> Edit
+                </button>
+                <button type="button" onClick={() => duplicateTask(item.task!)} className="btn-secondary text-xs">
+                  <Copy className="w-3.5 h-3.5" /> Duplicate
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await db.remove('tasks', item.task!.id);
+                    ui.closeItem();
+                    toast('Task deleted');
+                  }}
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => { ui.closeItem(); ui.openRecurringEditor(item.rec!); }} className="btn-secondary text-xs">
+                <Repeat className="w-3.5 h-3.5" /> Edit recurring rule
+              </button>
+            )}
+          </div>
+          {item.status !== 'completed' && (
+            <button type="button" onClick={() => ui.openReflection(item.key, { completing: true })} className="btn-primary text-xs">
+              <Check className="w-3.5 h-3.5" /> Complete & reflect
+            </button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
