@@ -183,13 +183,24 @@ const withRow = (q: Query, table: string): Query => ({
   params: q.params,
 });
 
+function isAdminEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  const raw = process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '';
+  const list = raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email.trim().toLowerCase());
+}
+
 function publicUser(u: any) {
   const settings = typeof u.settings === 'string' ? JSON.parse(u.settings) : u.settings;
+  const isAdmin = isAdminEmail(u.email);
   if (settings && typeof settings === 'object' && '__reset' in settings) {
     const { __reset: _, ...clean } = settings;
-    return { id: u.id, email: u.email, name: u.name, settings: clean };
+    return { id: u.id, email: u.email, name: u.name, settings: clean, isAdmin };
   }
-  return { id: u.id, email: u.email, name: u.name, settings };
+  return { id: u.id, email: u.email, name: u.name, settings, isAdmin };
 }
 
 async function currentUser(db: Db, req: ApiRequest) {
@@ -249,7 +260,7 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       const hash = await hashPassword(password);
       await db.batch([
         {
-          text: 'insert into users (id, email, name, password_hash, settings) values ($1, $2, $3, $4, $5::jsonb)',
+          text: 'insert into users (id, email, name, password_hash, settings, last_login_at, last_seen_at, login_count) values ($1, $2, $3, $4, $5::jsonb, now(), now(), 1)',
           params: [id, email.toLowerCase().trim(), name.trim(), hash, JSON.stringify(defaultSettings(name.trim()))],
         },
         ...buildSeed(id),
@@ -271,7 +282,7 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       const publicSettings = { ...defaultSettings(name.trim()), savings: { monthly: 0, annual: 0, currency: 'NGN' } };
       await db.batch([
         {
-          text: 'insert into users (id, email, name, password_hash, settings) values ($1, $2, $3, $4, $5::jsonb)',
+          text: 'insert into users (id, email, name, password_hash, settings, last_login_at, last_seen_at, login_count) values ($1, $2, $3, $4, $5::jsonb, now(), now(), 1)',
           params: [id, normalizedEmail, name.trim(), hash, JSON.stringify(publicSettings)],
         },
         ...buildPublicSeed(id),
@@ -334,12 +345,10 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       delete settings.__reset;
       const newHash = await hashPassword(password);
       const nextVer = Number(u.token_version ?? 1) + 1;
-      await db.query('update users set password_hash = $2, token_version = $3, settings = $4::jsonb, updated_at = now() where id = $1', [
-        u.id,
-        newHash,
-        nextVer,
-        JSON.stringify(settings),
-      ]);
+      await db.query(
+        'update users set password_hash = $2, token_version = $3, settings = $4::jsonb, last_login_at = now(), last_seen_at = now(), login_count = coalesce(login_count, 0) + 1, updated_at = now() where id = $1',
+        [u.id, newHash, nextVer, JSON.stringify(settings)],
+      );
       return json(200, { user: publicUser({ ...u, settings }) }, { 'Set-Cookie': sessionCookie(signSession(u.id, nextVer), req.secure) });
     }
     if (action === 'login' && method === 'POST') {
@@ -354,6 +363,7 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
         await new Promise((r) => setTimeout(r, 400));
         throw new HttpError(401, 'Incorrect email or password');
       }
+      await db.query('update users set last_login_at = now(), last_seen_at = now(), login_count = coalesce(login_count, 0) + 1 where id = $1', [rows[0].id]);
       return json(200, { user: publicUser(rows[0]) }, { 'Set-Cookie': sessionCookie(signSession(rows[0].id, rows[0].token_version ?? 1), req.secure) });
     }
     if (action === 'logout' && method === 'POST') {
@@ -636,6 +646,118 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
     } catch (err: any) {
       return json(200, { ok: false, configured: true, error: err?.message || 'Could not parse AI response' });
     }
+  }
+
+  if (parts[0] === 'track' && method === 'POST') {
+    const eventName = typeof req.body?.event === 'string' ? req.body.event.slice(0, 64) : 'page_view';
+    const path = typeof req.body?.path === 'string' ? req.body.path.slice(0, 120) : null;
+    await db.batch([
+      {
+        text: 'insert into analytics_events (user_id, event_name, path) values ($1, $2, $3)',
+        params: [uid, eventName, path],
+      },
+      {
+        text: 'update users set last_seen_at = now() where id = $1',
+        params: [uid],
+      },
+    ]);
+    return json(200, { ok: true });
+  }
+
+  if (parts[0] === 'admin' && parts[1] === 'overview' && method === 'GET') {
+    if (!isAdminEmail(user.email)) {
+      throw new HttpError(403, 'Admin access required. Set ADMIN_EMAIL in Vercel environment variables.');
+    }
+    const userRows = await db.query<any>(`
+      select
+        u.id,
+        u.name,
+        u.email,
+        u.created_at,
+        u.last_login_at,
+        u.last_seen_at,
+        coalesce(u.login_count, 0)::int as login_count,
+        (select count(*)::int from goals g where g.user_id = u.id and g.is_demo = false) as goals_count,
+        (select count(*)::int from tasks t where t.user_id = u.id and t.is_demo = false) as tasks_count,
+        (select count(*)::int from tasks t where t.user_id = u.id and t.status = 'completed' and t.is_demo = false) as completed_tasks,
+        (select count(*)::int from habit_logs h where h.user_id = u.id) as habit_logs_count,
+        (select e.path from analytics_events e where e.user_id = u.id and e.event_name = 'page_view' order by e.created_at desc limit 1) as last_path
+      from users u
+      order by coalesce(u.last_seen_at, u.last_login_at, u.created_at) desc
+    `);
+
+    const screenViews = await db.query<{ path: string; views: number; users: number }>(`
+      select
+        coalesce(path, '/') as path,
+        count(*)::int as views,
+        count(distinct user_id)::int as users
+      from analytics_events
+      where event_name = 'page_view' and created_at >= now() - interval '30 days'
+      group by coalesce(path, '/')
+      order by views desc
+      limit 12
+    `);
+
+    const nowMs = Date.now();
+    const dayMs = 86_400_000;
+    const enriched = userRows.map((r) => {
+      const createdAtMs = r.created_at ? new Date(r.created_at).getTime() : nowMs;
+      const lastSeenMs = r.last_seen_at ? new Date(r.last_seen_at).getTime() : (r.last_login_at ? new Date(r.last_login_at).getTime() : createdAtMs);
+      const daysSinceSeen = (nowMs - lastSeenMs) / dayMs;
+      const activityStatus = daysSinceSeen <= 7 ? 'active' : daysSinceSeen <= 30 ? 'cooling' : 'inactive';
+      const isNew7d = (nowMs - createdAtMs) / dayMs <= 7;
+      const returnedLater = lastSeenMs - createdAtMs >= dayMs || Number(r.login_count ?? 0) > 1;
+      return {
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        created_at: r.created_at,
+        last_login_at: r.last_login_at,
+        last_seen_at: r.last_seen_at,
+        login_count: Number(r.login_count ?? 0),
+        goals_count: Number(r.goals_count ?? 0),
+        tasks_count: Number(r.tasks_count ?? 0),
+        completed_count: Number(r.completed_tasks ?? 0) + Number(r.habit_logs_count ?? 0),
+        last_path: r.last_path ?? null,
+        activity_status: activityStatus as 'active' | 'cooling' | 'inactive',
+        is_new_7d: isNew7d,
+        returned_later: returnedLater,
+      };
+    });
+
+    const totalUsers = enriched.length;
+    const newSignups7d = enriched.filter((u) => u.is_new_7d).length;
+    const newLogins7d = enriched.filter((u) => u.last_login_at && (nowMs - new Date(u.last_login_at).getTime()) / dayMs <= 7).length;
+    const activeUsers = enriched.filter((u) => u.activity_status === 'active').length;
+    const coolingUsers = enriched.filter((u) => u.activity_status === 'cooling').length;
+    const inactiveUsers = enriched.filter((u) => u.activity_status === 'inactive').length;
+
+    const funnel = [
+      { stage: 'Signed up', count: totalUsers },
+      { stage: 'Created a goal', count: enriched.filter((u) => u.goals_count > 0).length },
+      { stage: 'Created a task', count: enriched.filter((u) => u.tasks_count > 0).length },
+      { stage: 'Completed a task or habit', count: enriched.filter((u) => u.completed_count > 0).length },
+      { stage: 'Returned on another day', count: enriched.filter((u) => u.returned_later).length },
+    ];
+
+    const dropOffMap = new Map<string, number>();
+    for (const u of enriched) {
+      if (u.activity_status !== 'active' || u.goals_count === 0) {
+        const key = u.last_path || 'No page recorded';
+        dropOffMap.set(key, (dropOffMap.get(key) ?? 0) + 1);
+      }
+    }
+    const dropOffScreens = [...dropOffMap.entries()]
+      .map(([path, count]) => ({ path, count }))
+      .sort((a, b) => b.count - a.count);
+
+    return json(200, {
+      summary: { totalUsers, newSignups7d, newLogins7d, activeUsers, coolingUsers, inactiveUsers },
+      funnel,
+      dropOffScreens,
+      screenViews,
+      users: enriched,
+    });
   }
 
   if (parts[0] === 'profile') {

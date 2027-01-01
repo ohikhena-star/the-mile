@@ -4,7 +4,7 @@
  * every read/write to the signed-in user (see server/app.ts). All statements are
  * idempotent so the schema can be applied on every cold start.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const owned = `
   id uuid primary key default gen_random_uuid(),
@@ -394,6 +394,20 @@ alter table goal_milestones add column if not exists is_demo boolean not null de
 alter table tasks add column if not exists is_demo boolean not null default false;
 alter table habits add column if not exists is_demo boolean not null default false;
 alter table savings_transactions add column if not exists is_demo boolean not null default false;
+
+alter table users add column if not exists last_login_at timestamptz;
+alter table users add column if not exists last_seen_at timestamptz;
+alter table users add column if not exists login_count int not null default 0;
+
+create table if not exists analytics_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade,
+  event_name text not null,
+  path text,
+  meta jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_analytics_user_created on analytics_events(user_id, created_at desc);
 
 create index if not exists idx_goals_user on goals(user_id);
 create index if not exists idx_milestones_goal on goal_milestones(goal_id);

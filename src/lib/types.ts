@@ -59,6 +59,7 @@ export interface User {
   email: string;
   name: string;
   settings: Settings;
+  isAdmin?: boolean;
 }
 
 export type TaskStatus = 'not_started' | 'in_progress' | 'completed' | 'deferred' | 'cancelled';

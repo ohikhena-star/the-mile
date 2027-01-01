@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { Plus, X } from 'lucide-react';
+import { api } from '@/lib/api';
 import { computeNotifications } from '@/lib/notifications';
 import { fmtDate, today } from '@/lib/dates';
 import { saveSettings, useApp, useData, useSettings, useUser } from '@/lib/store';
@@ -75,6 +76,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const loc = useLocation();
 
+  useEffect(() => {
+    api.track('page_view', loc.pathname).catch(() => {});
+  }, [loc.pathname]);
+
+  const adminItem = { to: '/admin', label: 'Admin', icon: 'solar:shield-user-bold-duotone' };
+  const navItems = user?.isAdmin ? [...NAV, adminItem] : NAV;
+  const moreItems = user?.isAdmin ? [...MOBILE_MORE, adminItem] : MOBILE_MORE;
+
   function toggleSidebar() {
     setCollapsed((c) => {
       const next = !c;
@@ -104,7 +113,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     saveSettings({ dismissedNotifications: [...(settings.dismissedNotifications ?? []).slice(-100), id] });
   }
 
-  const isMoreActive = MOBILE_MORE.some((m) => loc.pathname.startsWith(m.to));
+  const isMoreActive = moreItems.some((m) => loc.pathname.startsWith(m.to));
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row overflow-x-clip">
@@ -143,7 +152,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav className="flex-1 px-2.5 py-2 space-y-0.5 overflow-y-auto">
-          {NAV.map(({ to, label, icon }) => (
+          {navItems.map(({ to, label, icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -179,7 +188,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <header className="md:hidden sticky top-0 z-30 bg-canvas/90 backdrop-blur-md px-4 pt-3 pb-1 flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1 flex items-center gap-2">
           <h1 className="text-lg font-semibold tracking-tight text-ink truncate">
-            {NAV.find((n) => (n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to)))?.label ?? 'The Mile'}
+            {navItems.find((n) => (n.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(n.to)))?.label ?? 'The Mile'}
           </h1>
           {saving > 0 && <span className="text-[11px] text-sub">· Saving…</span>}
         </div>
@@ -278,7 +287,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
-              {MOBILE_MORE.map(({ to, label, icon }) => {
+              {moreItems.map(({ to, label, icon }) => {
                 const active = loc.pathname.startsWith(to);
                 return (
                   <NavLink

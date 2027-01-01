@@ -59,4 +59,34 @@ export const api = {
   clearDemo: () => request<{ ok: boolean }>('POST', '/demo/clear', {}),
   aiGoalPlan: (b: { title: string; description?: string | null; milestones?: string[]; weeks: number; daysPerWeek: number; dailyFocus?: string }) =>
     request<{ ok: boolean; configured?: boolean; weekly?: string[]; daily?: string[]; error?: string }>('POST', '/goals/ai-plan', b),
+  track: (event: string, path: string) => request<{ ok: boolean }>('POST', '/track', { event, path }),
+  adminOverview: () =>
+    request<{
+      summary: {
+        totalUsers: number;
+        newSignups7d: number;
+        newLogins7d: number;
+        activeUsers: number;
+        coolingUsers: number;
+        inactiveUsers: number;
+      };
+      funnel: { stage: string; count: number }[];
+      dropOffScreens: { path: string; count: number }[];
+      screenViews: { path: string; views: number; users: number }[];
+      users: {
+        id: string;
+        name: string;
+        email: string;
+        created_at: string;
+        last_login_at: string | null;
+        last_seen_at: string | null;
+        login_count: number;
+        goals_count: number;
+        tasks_count: number;
+        completed_count: number;
+        last_path: string | null;
+        activity_status: 'active' | 'cooling' | 'inactive';
+        is_new_7d: boolean;
+      }[];
+    }>('GET', '/admin/overview'),
 };

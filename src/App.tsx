@@ -5,6 +5,7 @@ import { AuthGate } from './components/AuthGate';
 import { Layout } from './components/Layout';
 import { MileLogo } from './components/MileLogo';
 import { loadSession, useApp } from './lib/store';
+import { Admin } from './pages/Admin';
 import { Analytics } from './pages/Analytics';
 import { CalendarPage } from './pages/CalendarPage';
 import { Dashboard } from './pages/Dashboard';
@@ -81,6 +82,7 @@ export function App() {
           <Route path="/journal" element={<Journal />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>
