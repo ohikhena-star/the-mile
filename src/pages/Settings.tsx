@@ -262,7 +262,7 @@ export function Settings() {
           />
           <SettingRow
             icon="solar:calendar-bold-duotone"
-            label="2027 schedule & gym"
+            label="2027 schedule"
             value={`${data.recurring_tasks.length} rules`}
             onClick={() => setPanel('schedule')}
           />
@@ -502,10 +502,10 @@ export function Settings() {
         </div>
       </Modal>
 
-      {/* Schedule & Gym Modal */}
-      <Modal open={panel === 'schedule'} onClose={() => setPanel(null)} title="2027 Schedule & Gym" wide>
+      {/* Schedule Modal */}
+      <Modal open={panel === 'schedule'} onClose={() => setPanel(null)} title="2027 Schedule" wide>
         <div className="space-y-2">
-          <p className="text-xs text-sub mb-2">Edit your work blocks, outreach, business hours, content, or gym schedule.</p>
+          <p className="text-xs text-sub mb-2">Edit your recurring routines, work blocks, and weekly schedule.</p>
           {data.recurring_tasks.map((r) => (
             <div key={r.id} className="flex items-center justify-between gap-2 p-3 rounded-xl bg-canvas border border-line/60 text-xs">
               <div className="min-w-0">
