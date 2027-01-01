@@ -7,7 +7,7 @@ import { DateField } from '@/components/DateTimePickers';
 import { naira } from '@/lib/constants';
 import { fmtDate, monthRange, MONTHS, today } from '@/lib/dates';
 import { annualSavingsProgress, monthlySavings, savingsTotals } from '@/lib/stats';
-import { db, toast, useData, useSettings } from '@/lib/store';
+import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
 import type { Row } from '@/lib/types';
 
@@ -24,7 +24,10 @@ export function Finance() {
 
   const [txModal, setTxModal] = useState<'deposit' | 'withdrawal' | null>(null);
   const [txForm, setTxForm] = useState({ tx_date: t, amount: '', goal_id: '', note: '' });
+  const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdrawal'>('all');
   const [editGoal, setEditGoal] = useState<Partial<Row> | null>(null);
+  const [targetModal, setTargetModal] = useState<{ monthly: string; annual: string } | null>(null);
+  const [savingTargets, setSavingTargets] = useState(false);
   const [savingTx, setSavingTx] = useState(false);
   const [savingFinGoal, setSavingFinGoal] = useState(false);
 
@@ -33,19 +36,43 @@ export function Finance() {
     return () => ui.setFabAction(null);
   }, []);
 
-  const totalBalance = useMemo(() => savingsTotals(data).net, [data]);
+  const allTotals = useMemo(() => savingsTotals(data), [data]);
+  const totalBalance = allTotals.net;
   const monthStats = useMemo(() => savingsTotals(data, { from: mRange.from, to: mRange.to }), [data, mRange]);
   const annualStats = useMemo(() => annualSavingsProgress(data, settings), [data, settings]);
-  const monthlyTarget = settings?.savings?.monthly ?? 70000;
-  const monthPct = monthlyTarget ? Math.max(0, Math.min(100, Math.round((monthStats.net / monthlyTarget) * 100))) : 0;
+  const monthlyTarget = Number(settings?.savings?.monthly ?? 0);
+  const annualTarget = Number(settings?.savings?.annual ?? 0);
+  const monthPct = monthlyTarget > 0 ? Math.max(0, Math.min(100, Math.round((monthStats.net / monthlyTarget) * 100))) : 0;
 
   const unallocatedBalance = useMemo(() => savingsTotals(data, { goalId: null }).net + (annualGoal ? savingsTotals(data, { goalId: annualGoal.id }).net : 0), [data, annualGoal]);
 
   const byMonth = useMemo(() => monthlySavings(data, 2027), [data]);
   const history = useMemo(
-    () => [...data.savings_transactions].sort((a, b) => b.tx_date.localeCompare(a.tx_date) || (b.created_at ?? '').localeCompare(a.created_at ?? '')),
-    [data.savings_transactions],
+    () =>
+      [...data.savings_transactions]
+        .filter((tx) => txFilter === 'all' || tx.type === txFilter)
+        .sort((a, b) => b.tx_date.localeCompare(a.tx_date) || (b.created_at ?? '').localeCompare(a.created_at ?? '')),
+    [data.savings_transactions, txFilter],
   );
+
+  async function saveTargets(e: React.FormEvent) {
+    e.preventDefault();
+    if (!targetModal || savingTargets) return;
+    setSavingTargets(true);
+    try {
+      await saveSettings({
+        savings: {
+          ...settings?.savings,
+          monthly: Math.max(0, Number(targetModal.monthly || 0)),
+          annual: Math.max(0, Number(targetModal.annual || 0)),
+        },
+      });
+      setTargetModal(null);
+      toast('Finance targets updated', { tone: 'success' });
+    } finally {
+      setSavingTargets(false);
+    }
+  }
 
   async function submitTx(e: React.FormEvent) {
     e.preventDefault();
@@ -102,48 +129,77 @@ export function Finance() {
     <div className="space-y-6">
       <PageHeader
         title="Finance"
-        subtitle="Personal savings, Car Purchase Fund & Gold alternative — funds stay strictly separated"
+        subtitle="Track income, expenses, savings, and personal financial goals"
         actions={
           <>
-            <button type="button" onClick={() => setTxModal('withdrawal')} className="btn-secondary text-xs">
-              <ArrowUpRight className="w-3.5 h-3.5" /> Withdraw
+            <button type="button" onClick={() => setTargetModal({ monthly: String(monthlyTarget || ''), annual: String(annualTarget || '') })} className="btn-secondary text-xs">
+              Targets
             </button>
-            <button type="button" onClick={() => setTxModal('deposit')} className="btn-primary hidden md:inline-flex text-xs">
-              <Plus className="w-4 h-4" /> Record deposit
+            <button type="button" onClick={() => { setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' }); setTxModal('withdrawal'); }} className="btn-secondary text-xs">
+              <ArrowUpRight className="w-3.5 h-3.5" /> Expense
+            </button>
+            <button type="button" onClick={() => { setTxForm({ tx_date: t, amount: '', goal_id: '', note: '' }); setTxModal('deposit'); }} className="btn-primary hidden md:inline-flex text-xs">
+              <Plus className="w-4 h-4" /> Income
             </button>
           </>
         }
       />
 
-      {/* Top Savings Summary */}
+      {/* Top Income, Expenses & Balance Summary */}
       <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="card p-4 sm:p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-sub">
-            <span>Current total balance</span>
+            <span>Net balance</span>
             <Icon icon="solar:wallet-money-bold-duotone" className="w-4 h-4 text-ink" />
           </div>
           <p className="text-xl sm:text-2xl font-semibold text-ink">{naira(totalBalance)}</p>
-          <p className="text-[11px] text-sub">General savings: {naira(unallocatedBalance)}</p>
+          <p className="text-[11px] text-sub">
+            In {naira(allTotals.deposits)} · Out {naira(allTotals.withdrawals)}
+          </p>
         </div>
 
         <div className="card p-4 sm:p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-sub">
-            <span>{MONTHS[curMonth - 1]} savings</span>
-            <span>Target {naira(monthlyTarget)}</span>
+            <span>{MONTHS[curMonth - 1]} net</span>
+            {monthlyTarget > 0 ? (
+              <span>Target {naira(monthlyTarget)}</span>
+            ) : (
+              <button type="button" onClick={() => setTargetModal({ monthly: '', annual: String(annualTarget || '') })} className="underline hover:text-ink">
+                Set target
+              </button>
+            )}
           </div>
           <p className="text-xl sm:text-2xl font-semibold text-ink">{naira(monthStats.net)}</p>
-          <ProgressBar value={monthPct} className="h-1.5" />
-          <p className="text-[11px] text-sub">{monthPct}% of monthly target</p>
+          {monthlyTarget > 0 ? (
+            <>
+              <ProgressBar value={monthPct} className="h-1.5" />
+              <p className="text-[11px] text-sub">{monthPct}% of monthly target</p>
+            </>
+          ) : (
+            <p className="text-[11px] text-sub">In {naira(monthStats.deposits)} · Out {naira(monthStats.withdrawals)}</p>
+          )}
         </div>
 
         <div className="card p-4 sm:p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs text-sub">
-            <span>2027 annual progress</span>
-            <span>Target {naira(annualStats.target)}</span>
+            <span>2027 net savings</span>
+            {annualTarget > 0 ? (
+              <span>Target {naira(annualTarget)}</span>
+            ) : (
+              <button type="button" onClick={() => setTargetModal({ monthly: String(monthlyTarget || ''), annual: '' })} className="underline hover:text-ink">
+                Set target
+              </button>
+            )}
           </div>
           <p className="text-xl sm:text-2xl font-semibold text-ink">{naira(annualStats.net)}</p>
-          <ProgressBar value={annualStats.pct} className="h-1.5" />
-          <p className="text-[11px] text-sub">{annualStats.pct}% of ₦840,000 target</p>
+          {annualTarget > 0 ? (
+            <>
+              <ProgressBar value={annualStats.pct} className="h-1.5" />
+              <p className="text-[11px] text-sub">{annualStats.pct}% of {naira(annualTarget)} target</p>
+            </>
+          ) : (
+            <p className="text-[11px] text-sub">General balance: {naira(unallocatedBalance)}</p>
+          )}
         </div>
       </div>
 
@@ -160,6 +216,22 @@ export function Finance() {
           </button>
         </div>
 
+        {dedicatedGoals.length === 0 ? (
+          <EmptyState
+            variant="finance"
+            title="No financial goals yet"
+            hint="Create custom savings funds or purchase targets whenever you want."
+            action={
+              <button
+                type="button"
+                onClick={() => setEditGoal({ name: '', kind: 'other', target_amount: '', target_date: '', is_alternative: false, notes: '' })}
+                className="btn-primary text-xs"
+              >
+                + New goal
+              </button>
+            }
+          />
+        ) : (
         <div className="grid md:grid-cols-2 gap-3.5 sm:gap-4">
           {dedicatedGoals.map((g) => {
             const bal = savingsTotals(data, { goalId: g.id }).net;
@@ -204,14 +276,31 @@ export function Finance() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Monthly Breakdown & Notes */}
       <div className="grid lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 card p-5 space-y-3">
-          <h2 className="text-base font-semibold">Savings history</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Income &amp; expenses</h2>
+            <div className="flex items-center gap-1 bg-muted/70 p-1 rounded-full text-xs">
+              {(['all', 'deposit', 'withdrawal'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setTxFilter(f)}
+                  className={`px-3 py-1 rounded-full transition ${
+                    txFilter === f ? 'bg-ink text-surface font-medium' : 'text-sub hover:text-ink'
+                  }`}
+                >
+                  {f === 'all' ? 'All' : f === 'deposit' ? 'Income' : 'Expenses'}
+                </button>
+              ))}
+            </div>
+          </div>
           {history.length === 0 ? (
-            <EmptyState variant="finance" title="No savings transactions yet" hint="Record your first deposit or withdrawal to track your 2027 savings." />
+            <EmptyState variant="finance" title="No transactions yet" hint="Record income, deposits, or expenses to track your cash flow." />
           ) : (
             <div className="divide-y divide-line/60">
               {history.map((tx) => {
@@ -223,8 +312,8 @@ export function Finance() {
                         {tx.type === 'deposit' ? <ArrowDownLeft className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
                       </span>
                       <div className="min-w-0">
-                        <p className="font-medium text-ink truncate">{tx.note || (tx.type === 'deposit' ? 'Deposit' : 'Withdrawal')}</p>
-                        <p className="text-[11px] text-sub">{fmtDate(tx.tx_date, 'd MMM yyyy')}{g ? ` · ${g.name}` : ' · General savings'}</p>
+                        <p className="font-medium text-ink truncate">{tx.note || (tx.type === 'deposit' ? 'Income' : 'Expense')}</p>
+                        <p className="text-[11px] text-sub">{fmtDate(tx.tx_date, 'd MMM yyyy')}{g ? ` · ${g.name}` : ' · General'}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -271,21 +360,29 @@ export function Finance() {
       </div>
 
       {/* Transaction Modal */}
-      <Modal open={!!txModal} onClose={() => setTxModal(null)} title={txModal === 'deposit' ? 'Record deposit' : 'Record withdrawal'}>
+      <Modal open={!!txModal} onClose={() => !savingTx && setTxModal(null)} title={txModal === 'deposit' ? 'Record income / deposit' : 'Record expense / withdrawal'}>
         <form onSubmit={submitTx} className="space-y-3">
           <div className="grid grid-cols-2 gap-2.5">
             <div><label className="label">Date</label><DateField value={txForm.tx_date} onChange={(v) => setTxForm({ ...txForm, tx_date: v })} /></div>
             <div><label className="label">Amount (₦)</label><input type="number" min={1} className="field" required value={txForm.amount} onChange={(e) => setTxForm({ ...txForm, amount: e.target.value })} /></div>
           </div>
           <div>
-            <label className="label">Allocate to</label>
+            <label className="label">Category / account</label>
             <Select
               value={txForm.goal_id}
               onChange={(v) => setTxForm({ ...txForm, goal_id: v })}
-              options={[{ value: '', label: 'General 2027 savings' }, ...data.financial_goals.map((g) => ({ value: g.id, label: g.name }))]}
+              options={[{ value: '', label: 'General cash flow' }, ...data.financial_goals.map((g) => ({ value: g.id, label: g.name }))]}
             />
           </div>
-          <div><label className="label">Note</label><input className="field" value={txForm.note} onChange={(e) => setTxForm({ ...txForm, note: e.target.value })} placeholder="e.g. January salary savings" /></div>
+          <div>
+            <label className="label">Description</label>
+            <input
+              className="field"
+              value={txForm.note}
+              onChange={(e) => setTxForm({ ...txForm, note: e.target.value })}
+              placeholder={txModal === 'deposit' ? 'e.g. Salary, Freelance payment' : 'e.g. Groceries, Transport, Rent'}
+            />
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setTxModal(null)} className="btn-secondary" disabled={savingTx}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={savingTx}>
@@ -331,6 +428,31 @@ export function Finance() {
                   {savingFinGoal ? 'Saving…' : 'Save'}
                 </button>
               </div>
+            </div>
+          </form>
+        )}
+      </Modal>
+      {/* Optional Targets Modal */}
+      <Modal open={!!targetModal} onClose={() => !savingTargets && setTargetModal(null)} title="Savings targets (optional)">
+        {targetModal && (
+          <form onSubmit={saveTargets} className="space-y-3">
+            <p className="text-xs text-sub">Leave at 0 or blank if you prefer tracking income and expenses without fixed targets.</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="label">Monthly target (₦)</label>
+                <input type="number" min={0} className="field" disabled={savingTargets} value={targetModal.monthly} onChange={(e) => setTargetModal({ ...targetModal, monthly: e.target.value })} placeholder="0" />
+              </div>
+              <div>
+                <label className="label">Annual target (₦)</label>
+                <input type="number" min={0} className="field" disabled={savingTargets} value={targetModal.annual} onChange={(e) => setTargetModal({ ...targetModal, annual: e.target.value })} placeholder="0" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setTargetModal(null)} className="btn-secondary" disabled={savingTargets}>Cancel</button>
+              <button type="submit" className="btn-primary" disabled={savingTargets}>
+                {savingTargets && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingTargets ? 'Saving…' : 'Save targets'}
+              </button>
             </div>
           </form>
         )}

@@ -266,10 +266,11 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
       if (existing.length > 0) throw new HttpError(409, 'An account with this email already exists. Please sign in.');
       const id = randomUUID();
       const hash = await hashPassword(password);
+      const publicSettings = { ...defaultSettings(name.trim()), savings: { monthly: 0, annual: 0, currency: 'NGN' } };
       await db.batch([
         {
           text: 'insert into users (id, email, name, password_hash, settings) values ($1, $2, $3, $4, $5::jsonb)',
-          params: [id, normalizedEmail, name.trim(), hash, JSON.stringify(defaultSettings(name.trim()))],
+          params: [id, normalizedEmail, name.trim(), hash, JSON.stringify(publicSettings)],
         },
         ...buildPublicSeed(id),
       ]);

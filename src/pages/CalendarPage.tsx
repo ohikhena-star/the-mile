@@ -423,11 +423,11 @@ export function CalendarPage() {
         <div className="space-y-4">
           {/* Mobile compact month grid (no horizontal scroll) */}
           <div className="sm:hidden space-y-4">
-            <div className="card p-3">
-              <div className="grid grid-cols-7 gap-1 mb-2 text-center text-[11px] font-semibold text-sub">
+            <div className="card p-4">
+              <div className="grid grid-cols-7 gap-1.5 mb-3 text-center text-[11px] font-semibold text-sub">
                 {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <div key={i}>{d}</div>)}
               </div>
-              <div className="grid grid-cols-7 gap-1">
+              <div className="grid grid-cols-7 gap-1.5">
                 {rangeDays(dateRange.from, dateRange.to).map((d) => {
                   const inMonth = Number(d.slice(5, 7)) === month;
                   const count = (byDate.get(d)?.length ?? 0) + (eventsByDate.get(d)?.length ?? 0);
