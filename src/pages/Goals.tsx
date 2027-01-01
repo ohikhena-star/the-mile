@@ -5,9 +5,9 @@ import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, Progre
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { BOOK_STATUSES, CATEGORIES, CATEGORY_SWATCHES, GOAL_STATUSES, PRIORITIES, PROGRESS_MODES, catMeta, getGoalCategories, label, type CategoryDef } from '@/lib/constants';
-import { fmtDate, MONTHS, today, uid, WEEKDAYS_SHORT } from '@/lib/dates';
+import { fmtDate, MONTHS, today, uid, weekdayOf, WEEKDAYS_SHORT } from '@/lib/dates';
 import { api } from '@/lib/api';
-import { buildGoalPlan, type DraftMilestone, type DraftTask } from '@/lib/goalPlan';
+import { buildGoalPlan, nextMondayFrom, type DraftMilestone, type DraftTask } from '@/lib/goalPlan';
 import { goalMilestones, goalProgress } from '@/lib/stats';
 import { db, refresh, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
@@ -768,7 +768,18 @@ export function Goals() {
           >
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="label">Start date</label>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="label mb-0">Start date</label>
+                  {weekdayOf(planModal.startDate) !== 1 && (
+                    <button
+                      type="button"
+                      onClick={() => updatePlanDraft({ startDate: nextMondayFrom(planModal.startDate) })}
+                      className="text-[11px] text-sub hover:text-ink underline"
+                    >
+                      Start next Mon
+                    </button>
+                  )}
+                </div>
                 <DateField value={planModal.startDate} onChange={(v) => updatePlanDraft({ startDate: v })} />
               </div>
               <div>

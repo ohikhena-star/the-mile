@@ -1,4 +1,4 @@
-import { addDaysStr, quarterOf, weekdayOf } from './dates';
+import { addDaysStr, quarterOf, weekdayOf, weekStart } from './dates';
 import type { Row } from './types';
 
 export interface GoalPlanInput {
@@ -37,42 +37,47 @@ export interface GeneratedGoalPlan {
   dailyTasks: DraftTask[];
 }
 
-const CATEGORY_VERBS: Record<string, ((subject: string) => string)[]> = {
+const CATEGORY_STEPS: Record<string, string[]> = {
   business: [
-    (s) => `Define the core offer & outcome for ${s}`,
-    (s) => `Draft the landing page or pitch for ${s}`,
-    (s) => `Reach out to 3 users or prospects about ${s}`,
-    (s) => `Ship one tangible improvement on ${s}`,
-    (s) => `Follow up on conversations & review feedback on ${s}`,
-    (s) => `Document what worked & plan next week for ${s}`,
-    (s) => `Refine pricing, positioning, or next deliverable for ${s}`,
+    'Define the core offer & outcome',
+    'Draft the landing page or pitch',
+    'Reach out to 3 users or prospects',
+    'Ship one tangible improvement',
+    'Follow up on conversations & review feedback',
+    'Document what worked & plan next week',
+    'Refine pricing & positioning',
   ],
   finance: [
-    (s) => `Audit current numbers & cash flow for ${s}`,
-    (s) => `Set up or transfer target contribution for ${s}`,
-    (s) => `Review expenses & cut one leak toward ${s}`,
-    (s) => `Track income & update progress on ${s}`,
-    (s) => `Check target vs actuals and adjust ${s}`,
+    'Audit current numbers & cash flow',
+    'Set up automatic transfer target',
+    'Review expenses & cut one leak',
+    'Track income & update reserve progress',
+    'Check monthly target vs actuals',
   ],
   fitness: [
-    (s) => `Complete a focused 30–45 min session for ${s}`,
-    (s) => `Prep nutrition, sleep & hydration for ${s}`,
-    (s) => `Push progressive overload or pace on ${s}`,
-    (s) => `Do mobility & active recovery for ${s}`,
-    (s) => `Log measurements & weekly consistency for ${s}`,
+    'Complete a 30–45 min training session',
+    'Prep nutrition, sleep & hydration',
+    'Push progressive overload or pace',
+    'Do mobility & active recovery',
+    'Log measurements & weekly consistency',
   ],
   personal: [
-    (s) => `Clarify the exact next deliverable for ${s}`,
-    (s) => `Spend 45 focused minutes building ${s}`,
-    (s) => `Finish one concrete sub-task for ${s}`,
-    (s) => `Clear one blocker holding back ${s}`,
-    (s) => `Review progress & set next week's priority for ${s}`,
+    'Clarify the exact next deliverable',
+    'Spend 45 focused minutes executing',
+    'Finish one concrete sub-task',
+    'Clear one main blocker',
+    "Review progress & set next week's priority",
   ],
 };
 
 function shortSubject(text: string): string {
   const clean = text.trim();
-  return clean.length > 44 ? `${clean.slice(0, 41).trim()}…` : clean;
+  return clean.length > 36 ? `${clean.slice(0, 33).trim()}…` : clean;
+}
+
+export function nextMondayFrom(dateStr: string): string {
+  const mon = weekStart(dateStr);
+  return mon >= dateStr ? mon : addDaysStr(mon, 7);
 }
 
 export function buildGoalPlan({
@@ -90,7 +95,9 @@ export function buildGoalPlan({
   const safeWeeks = Math.max(1, Math.min(16, Math.round(weeks)));
   const activeDays = new Set(weekdays.length > 0 ? weekdays : [1, 2, 3, 4, 5]);
   const openMilestones = milestones.filter((m) => !m.done);
-  const templates = CATEGORY_VERBS[goal.category] ?? CATEGORY_VERBS.personal;
+  const steps = CATEGORY_STEPS[goal.category] ?? CATEGORY_STEPS.personal;
+  const firstMonday = weekStart(startDate);
+  const customFocus = dailyFocus?.trim() ? shortSubject(dailyFocus) : '';
 
   const weeklyMilestones: DraftMilestone[] = [];
   const dailyTasks: DraftTask[] = [];
@@ -98,32 +105,22 @@ export function buildGoalPlan({
   let stepCounter = 0;
 
   for (let w = 0; w < safeWeeks; w++) {
-    const weekStartDate = addDaysStr(startDate, w * 7);
-    const weekEndDate = addDaysStr(weekStartDate, 6);
+    const calMon = addDaysStr(firstMonday, w * 7);
+    const calSun = addDaysStr(calMon, 6);
     const linkedMs = openMilestones.length > 0 ? openMilestones[w % openMilestones.length] : null;
     const weekLabel = aiWeekly?.[w]?.trim() || (linkedMs ? linkedMs.title : `${goal.title} — Week ${w + 1} checkpoint`);
 
-    if (createMilestones) {
-      const qNum = quarterOf(weekEndDate);
-      const qRow = quarters.find((q) => Number(q.quarter) === qNum) ?? quarters[0] ?? null;
-      weeklyMilestones.push({
-        id: `ms_${w + 1}`,
-        week: w + 1,
-        title: weekLabel,
-        due_date: weekEndDate,
-        quarter_id: qRow?.id ?? null,
-      });
-    }
-
+    const weekTasks: DraftTask[] = [];
     for (let d = 0; d < 7; d++) {
-      const date = addDaysStr(weekStartDate, d);
+      const date = addDaysStr(calMon, d);
+      if (date < startDate) continue;
       if (!activeDays.has(weekdayOf(date))) continue;
       const aiTitle = aiDaily?.[aiDailyIdx]?.trim();
       aiDailyIdx++;
-      const subject = shortSubject(dailyFocus?.trim() || linkedMs?.title || goal.title);
-      const taskTitle = aiTitle || templates[stepCounter % templates.length](subject);
+      const baseStep = steps[stepCounter % steps.length];
       stepCounter++;
-      dailyTasks.push({
+      const taskTitle = aiTitle || (customFocus ? `${baseStep} — ${customFocus}` : baseStep);
+      weekTasks.push({
         id: `tk_${w + 1}_${d}`,
         week: w + 1,
         title: taskTitle,
@@ -133,6 +130,20 @@ export function buildGoalPlan({
         goal_id: goal.id,
       });
     }
+
+    if (createMilestones && weekTasks.length > 0) {
+      const qNum = quarterOf(calSun);
+      const qRow = quarters.find((q) => Number(q.quarter) === qNum) ?? quarters[0] ?? null;
+      weeklyMilestones.push({
+        id: `ms_${w + 1}`,
+        week: w + 1,
+        title: weekLabel,
+        due_date: calSun,
+        quarter_id: qRow?.id ?? null,
+      });
+    }
+
+    dailyTasks.push(...weekTasks);
   }
 
   return { weeklyMilestones, dailyTasks };
