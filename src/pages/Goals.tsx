@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Sparkles, Target, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Sparkles, Target, Trash2, X } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, ProgressBar, Tabs } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { BOOK_STATUSES, CATEGORIES, CATEGORY_SWATCHES, GOAL_STATUSES, PRIORITIES, PROGRESS_MODES, catMeta, getGoalCategories, label, type CategoryDef } from '@/lib/constants';
 import { fmtDate, MONTHS, today, uid, WEEKDAYS_SHORT } from '@/lib/dates';
 import { api } from '@/lib/api';
-import { buildGoalPlan } from '@/lib/goalPlan';
+import { buildGoalPlan, type DraftMilestone, type DraftTask } from '@/lib/goalPlan';
 import { goalMilestones, goalProgress } from '@/lib/stats';
 import { db, refresh, saveSettings, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
@@ -42,11 +42,45 @@ export function Goals() {
     weekdays: number[];
     dailyFocus: string;
     createMilestones: boolean;
-    aiWeekly?: string[];
-    aiDaily?: string[];
+    draftMilestones: DraftMilestone[];
+    draftTasks: DraftTask[];
   } | null>(null);
   const [savingPlan, setSavingPlan] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
+
+  function updatePlanDraft(
+    patch: Partial<{
+      startDate: string;
+      weeks: number;
+      weekdays: number[];
+      dailyFocus: string;
+      createMilestones: boolean;
+      aiWeekly?: string[];
+      aiDaily?: string[];
+    }>,
+  ) {
+    setPlanModal((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      const built = buildGoalPlan({
+        goal: next.goal,
+        milestones: goalMilestones(data, next.goal.id, false),
+        quarters,
+        startDate: next.startDate,
+        weeks: next.weeks,
+        weekdays: next.weekdays,
+        dailyFocus: next.dailyFocus,
+        createMilestones: next.createMilestones,
+        aiWeekly: patch.aiWeekly,
+        aiDaily: patch.aiDaily,
+      });
+      return {
+        ...next,
+        draftMilestones: built.weeklyMilestones,
+        draftTasks: built.dailyTasks,
+      };
+    });
+  }
 
   const goalCategories = useMemo(() => getGoalCategories(settings?.customCategories), [settings?.customCategories]);
 
@@ -488,16 +522,26 @@ export function Goals() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() =>
-                      setPlanModal({
+                    onClick={() => {
+                      const init = {
                         goal: detailGoal,
                         startDate: today(),
                         weeks: 4,
                         weekdays: [1, 2, 3, 4, 5],
                         dailyFocus: '',
                         createMilestones: true,
-                      })
-                    }
+                      };
+                      const built = buildGoalPlan({
+                        ...init,
+                        milestones: goalMilestones(data, detailGoal.id, false),
+                        quarters,
+                      });
+                      setPlanModal({
+                        ...init,
+                        draftMilestones: built.weeklyMilestones,
+                        draftTasks: built.dailyTasks,
+                      });
+                    }}
                     className="btn-ghost text-xs"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> Auto-plan
@@ -674,192 +718,202 @@ export function Goals() {
         subtitle={planModal?.goal.title}
         wide
       >
-        {planModal && (() => {
-          const ms = goalMilestones(data, planModal.goal.id, false);
-          const preview = buildGoalPlan({
-            goal: planModal.goal,
-            milestones: ms,
-            quarters,
-            startDate: planModal.startDate,
-            weeks: planModal.weeks,
-            weekdays: planModal.weekdays,
-            dailyFocus: planModal.dailyFocus,
-            createMilestones: planModal.createMilestones,
-            aiWeekly: planModal.aiWeekly,
-            aiDaily: planModal.aiDaily,
-          });
-          return (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (savingPlan || planModal.weekdays.length === 0) return;
-                setSavingPlan(true);
-                try {
-                  const ops: BatchOp[] = [
-                    ...preview.weeklyMilestones.map((m) => ({
-                      op: 'insert' as const,
-                      table: 'goal_milestones' as const,
-                      data: {
-                        id: uid(),
-                        goal_id: planModal.goal.id,
-                        quarter_id: m.quarter_id,
-                        title: m.title,
-                        due_date: m.due_date,
-                        done: false,
-                      },
-                    })),
-                    ...preview.dailyTasks.map((tk) => ({
-                      op: 'insert' as const,
-                      table: 'tasks' as const,
-                      data: {
-                        id: uid(),
-                        goal_id: tk.goal_id,
-                        title: tk.title,
-                        category: tk.category,
-                        priority: tk.priority,
-                        status: 'not_started',
-                        due_date: tk.due_date,
-                      },
-                    })),
-                  ];
-                  if (ops.length > 0) {
-                    await api.batch(ops);
-                    await refresh();
-                  }
-                  setPlanModal(null);
-                  toast(`Created ${preview.weeklyMilestones.length} weekly milestones & ${preview.dailyTasks.length} daily tasks`, { tone: 'success' });
-                } catch (err) {
-                  toast((err as Error).message || 'Could not generate plan', { tone: 'error' });
-                } finally {
-                  setSavingPlan(false);
+        {planModal && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (savingPlan || (planModal.draftMilestones.length === 0 && planModal.draftTasks.length === 0)) return;
+              setSavingPlan(true);
+              try {
+                const ops: BatchOp[] = [
+                  ...planModal.draftMilestones.map((m) => ({
+                    op: 'insert' as const,
+                    table: 'goal_milestones' as const,
+                    data: {
+                      id: uid(),
+                      goal_id: planModal.goal.id,
+                      quarter_id: m.quarter_id,
+                      title: m.title.trim() || planModal.goal.title,
+                      due_date: m.due_date,
+                      done: false,
+                    },
+                  })),
+                  ...planModal.draftTasks.map((tk) => ({
+                    op: 'insert' as const,
+                    table: 'tasks' as const,
+                    data: {
+                      id: uid(),
+                      goal_id: tk.goal_id,
+                      title: tk.title.trim() || planModal.goal.title,
+                      category: tk.category,
+                      priority: tk.priority,
+                      status: 'not_started',
+                      due_date: tk.due_date,
+                    },
+                  })),
+                ];
+                if (ops.length > 0) {
+                  await api.batch(ops);
+                  await refresh();
                 }
-              }}
-              className="space-y-4"
-            >
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="label">Start date</label>
-                  <DateField value={planModal.startDate} onChange={(v) => setPlanModal({ ...planModal, startDate: v })} />
-                </div>
-                <div>
-                  <label className="label">Duration (weeks)</label>
-                  <Select
-                    value={String(planModal.weeks)}
-                    onChange={(v) => setPlanModal({ ...planModal, weeks: Number(v) })}
-                    options={[
-                      { value: '1', label: '1 week' },
-                      { value: '2', label: '2 weeks' },
-                      { value: '4', label: '4 weeks (1 month)' },
-                      { value: '8', label: '8 weeks' },
-                      { value: '12', label: '12 weeks (1 quarter)' },
-                    ]}
-                  />
-                </div>
-              </div>
-
+                setPlanModal(null);
+                toast(`Created ${planModal.draftMilestones.length} weekly milestones & ${planModal.draftTasks.length} daily tasks`, { tone: 'success' });
+              } catch (err) {
+                toast((err as Error).message || 'Could not generate plan', { tone: 'error' });
+              } finally {
+                setSavingPlan(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="label">Active days each week</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {WEEKDAYS_SHORT.map((d, i) => {
-                    const active = planModal.weekdays.includes(i);
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => {
-                          const next = active ? planModal.weekdays.filter((x) => x !== i) : [...planModal.weekdays, i].sort();
-                          setPlanModal({ ...planModal, weekdays: next });
-                        }}
-                        className={`px-3 py-1.5 rounded-full text-xs border transition ${active ? 'bg-ink text-surface border-ink' : 'bg-canvas text-sub border-line'}`}
-                      >
-                        {d}
-                      </button>
-                    );
-                  })}
-                </div>
+                <label className="label">Start date</label>
+                <DateField value={planModal.startDate} onChange={(v) => updatePlanDraft({ startDate: v })} />
               </div>
-
               <div>
-                <label className="label">Daily task focus (optional)</label>
-                <input
-                  className="field"
-                  value={planModal.dailyFocus}
-                  onChange={(e) => setPlanModal({ ...planModal, dailyFocus: e.target.value })}
-                  placeholder={`e.g. Work on ${planModal.goal.title}`}
+                <label className="label">Duration (weeks)</label>
+                <Select
+                  value={String(planModal.weeks)}
+                  onChange={(v) => updatePlanDraft({ weeks: Number(v) })}
+                  options={[
+                    { value: '1', label: '1 week' },
+                    { value: '2', label: '2 weeks' },
+                    { value: '4', label: '4 weeks (1 month)' },
+                    { value: '8', label: '8 weeks' },
+                    { value: '12', label: '12 weeks (1 quarter)' },
+                  ]}
                 />
               </div>
+            </div>
 
-              <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={planModal.createMilestones}
-                  onChange={(e) => setPlanModal({ ...planModal, createMilestones: e.target.checked })}
-                />
-                Also create weekly milestone checkpoints ({planModal.weeks})
-              </label>
+            <div>
+              <label className="label">Active days each week</label>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAYS_SHORT.map((d, i) => {
+                  const active = planModal.weekdays.includes(i);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        const next = active ? planModal.weekdays.filter((x) => x !== i) : [...planModal.weekdays, i].sort();
+                        updatePlanDraft({ weekdays: next });
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs border transition ${active ? 'bg-ink text-surface border-ink' : 'bg-canvas text-sub border-line'}`}
+                    >
+                      {d}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-              <div className="p-3 rounded-2xl bg-canvas border border-line/70 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-medium text-ink">
-                    Preview: {preview.weeklyMilestones.length} weekly milestones · {preview.dailyTasks.length} daily tasks
-                  </p>
-                  <button
-                    type="button"
-                    disabled={generatingAi || savingPlan || planModal.weekdays.length === 0}
-                    onClick={async () => {
-                      setGeneratingAi(true);
-                      try {
-                        const res = await api.aiGoalPlan({
-                          title: planModal.goal.title,
-                          description: planModal.goal.description,
-                          milestones: ms.filter((m) => !m.done).map((m) => m.title),
-                          weeks: planModal.weeks,
-                          daysPerWeek: planModal.weekdays.length,
-                          dailyFocus: planModal.dailyFocus,
-                        });
-                        if (res.ok && (res.weekly?.length || res.daily?.length)) {
-                          setPlanModal((p) => (p ? { ...p, aiWeekly: res.weekly, aiDaily: res.daily } : p));
-                          toast('Smart steps generated', { tone: 'success' });
-                        } else {
-                          toast(res.error || 'Using standard breakdown', { tone: 'default' });
-                        }
-                      } catch (err) {
-                        toast((err as Error).message || 'AI generation failed', { tone: 'error' });
-                      } finally {
-                        setGeneratingAi(false);
+            <div>
+              <label className="label">Daily task focus (optional)</label>
+              <input
+                className="field"
+                value={planModal.dailyFocus}
+                onChange={(e) => updatePlanDraft({ dailyFocus: e.target.value })}
+                placeholder={`e.g. ${planModal.goal.title}`}
+              />
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={planModal.createMilestones}
+                onChange={(e) => updatePlanDraft({ createMilestones: e.target.checked })}
+              />
+              Also create weekly milestone checkpoints ({planModal.weeks})
+            </label>
+
+            <div className="p-3 rounded-2xl bg-canvas border border-line/70 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-ink">
+                  Preview: {planModal.draftMilestones.length} weekly milestones · {planModal.draftTasks.length} daily tasks
+                </p>
+                <button
+                  type="button"
+                  disabled={generatingAi || savingPlan || planModal.weekdays.length === 0}
+                  onClick={async () => {
+                    setGeneratingAi(true);
+                    try {
+                      const ms = goalMilestones(data, planModal.goal.id, false);
+                      const res = await api.aiGoalPlan({
+                        title: planModal.goal.title,
+                        description: planModal.goal.description,
+                        milestones: ms.filter((m) => !m.done).map((m) => m.title),
+                        weeks: planModal.weeks,
+                        daysPerWeek: planModal.weekdays.length,
+                        dailyFocus: planModal.dailyFocus,
+                      });
+                      if (res.ok && (res.weekly?.length || res.daily?.length)) {
+                        updatePlanDraft({ aiWeekly: res.weekly, aiDaily: res.daily });
+                        toast('Smart steps generated', { tone: 'success' });
+                      } else {
+                        toast(res.error || 'Using standard breakdown', { tone: 'default' });
                       }
-                    }}
-                    className="btn-secondary text-[11px] py-1 px-2.5"
-                  >
-                    {generatingAi ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                    {generatingAi ? 'Generating…' : 'AI smart steps'}
-                  </button>
-                </div>
-                <div className="space-y-1 max-h-36 overflow-y-auto text-[11px] text-sub">
-                  {preview.dailyTasks.slice(0, 6).map((tk, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-2">
-                      <span className="truncate">{tk.title}</span>
-                      <span className="shrink-0">{fmtDate(tk.due_date, 'EEE, d MMM')}</span>
-                    </div>
-                  ))}
-                  {preview.dailyTasks.length > 6 && (
-                    <p className="text-[11px] text-faint">+ {preview.dailyTasks.length - 6} more daily tasks…</p>
-                  )}
-                </div>
+                    } catch (err) {
+                      toast((err as Error).message || 'AI generation failed', { tone: 'error' });
+                    } finally {
+                      setGeneratingAi(false);
+                    }
+                  }}
+                  className="btn-secondary text-[11px] py-1 px-2.5"
+                >
+                  {generatingAi ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  {generatingAi ? 'Generating…' : 'AI smart steps'}
+                </button>
               </div>
+              <p className="text-[10px] text-faint">Tap any row to rename it or × to remove before saving.</p>
+              <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
+                {planModal.draftTasks.map((tk) => (
+                  <div key={tk.id} className="flex items-center gap-1.5 rounded-xl bg-surface border border-line/60 px-2 py-1">
+                    <span className="px-1.5 py-0.5 rounded-md bg-muted text-[10px] font-semibold text-sub shrink-0">
+                      W{tk.week}
+                    </span>
+                    <input
+                      className="flex-1 min-w-0 bg-transparent text-xs text-ink focus:outline-none"
+                      value={tk.title}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPlanModal((p) =>
+                          p ? { ...p, draftTasks: p.draftTasks.map((item) => (item.id === tk.id ? { ...item, title: val } : item)) } : p,
+                        );
+                      }}
+                    />
+                    <span className="text-[10px] text-sub shrink-0">{fmtDate(tk.due_date, 'EEE, d MMM')}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlanModal((p) => (p ? { ...p, draftTasks: p.draftTasks.filter((item) => item.id !== tk.id) } : p))
+                      }
+                      className="p-0.5 text-faint hover:text-rose-500 shrink-0"
+                      aria-label="Remove task from draft"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setPlanModal(null)} className="btn-secondary" disabled={savingPlan}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={savingPlan || planModal.weekdays.length === 0}>
-                  {savingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {savingPlan ? 'Creating plan…' : 'Create plan'}
-                </button>
-              </div>
-            </form>
-          );
-        })()}
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setPlanModal(null)} className="btn-secondary" disabled={savingPlan}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={savingPlan || (planModal.draftMilestones.length === 0 && planModal.draftTasks.length === 0)}
+              >
+                {savingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {savingPlan ? 'Creating plan…' : 'Create plan'}
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* ---------------- Manage Categories Modal ---------------- */}
