@@ -29,10 +29,21 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/30 backdrop-blur-[2px]" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/30 backdrop-blur-[2px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
       <div
-        className={`w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} bg-surface border border-line rounded-t-3xl sm:rounded-3xl shadow-float max-h-[90vh] flex flex-col overflow-hidden`}
+        className={`w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'} bg-surface border border-line rounded-t-3xl sm:rounded-3xl shadow-float max-h-[85dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
+        onFocusCapture={(e) => {
+          const el = e.target as HTMLElement;
+          if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')) {
+            setTimeout(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 150);
+          }
+        }}
       >
         {(title || subtitle) && (
           <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 border-b border-line/60">

@@ -30,9 +30,13 @@
   html {
     font-family: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    scroll-padding-bottom: 6rem;
   }
   input, select, textarea {
-    @apply text-sm text-ink placeholder:text-faint;
+    @apply text-base sm:text-sm text-ink placeholder:text-faint;
+  }
+  button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="switch"]:focus-visible {
+    @apply outline-none ring-2 ring-ink/40 ring-offset-1 ring-offset-surface;
   }
   select {
     cursor: pointer;
@@ -56,7 +60,7 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-full text-sub h-8 px-2.5 text-xs font-medium transition hover:bg-muted hover:text-ink whitespace-nowrap;
   }
   .field {
-    @apply w-full min-w-0 max-w-full h-9 rounded-xl border border-line bg-canvas/60 px-3 text-[13px] text-ink focus:border-ink focus:bg-surface focus:outline-none transition;
+    @apply w-full min-w-0 max-w-full h-10 sm:h-9 rounded-xl border border-line bg-canvas/60 px-3 text-base sm:text-[13px] text-ink focus:border-ink focus:bg-surface focus:outline-none transition scroll-mb-24;
   }
   textarea.field {
     @apply h-auto py-2.5;

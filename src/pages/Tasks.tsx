@@ -107,9 +107,10 @@ export function Tasks() {
       {tab !== 'recurring' && (
         <form onSubmit={addQuick} className="flex items-center gap-2 p-1.5 pl-4 rounded-2xl bg-surface border border-line shadow-card">
           <input
-            className="flex-1 bg-transparent text-sm text-ink placeholder:text-faint focus:outline-none min-w-0"
+            className="flex-1 bg-transparent text-base sm:text-sm text-ink placeholder:text-faint focus:outline-none min-w-0"
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
+            enterKeyHint="done"
             placeholder="Write a new task…"
           />
           <button
@@ -128,7 +129,7 @@ export function Tasks() {
         <div className="card p-3 flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-sub absolute left-3 top-1/2 -translate-y-1/2" />
-            <input className="field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" />
+            <input type="search" enterKeyHint="search" className="field pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" />
           </div>
           <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2">
             <Select
