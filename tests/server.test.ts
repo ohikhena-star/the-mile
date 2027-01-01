@@ -91,4 +91,27 @@ describe('API', () => {
     expect(t.status).toBe(201);
     expect(t.body.row.goal_id).toBeNull();
   });
+
+  it('allows public user registration and password reset', async () => {
+    const saved = cookie;
+    cookie = '';
+    const reg = await call('POST', '/auth/register', { name: 'Public User', email: 'public@example.com', password: 'password123' });
+    expect(reg.status).toBe(200);
+    expect(reg.body.user.email).toBe('public@example.com');
+    const b = await call('GET', '/bootstrap');
+    expect(b.status).toBe(200);
+    expect(b.body.data.quarters).toHaveLength(4);
+    expect(b.body.data.goals).toHaveLength(0);
+
+    const fp = await call('POST', '/auth/forgot-password', { email: 'public@example.com' });
+    expect(fp.status).toBe(200);
+    expect(fp.body.resetCode).toMatch(/^\d{6}$/);
+
+    const rp = await call('POST', '/auth/reset-password', { email: 'public@example.com', code: fp.body.resetCode, password: 'newpassword123' });
+    expect(rp.status).toBe(200);
+
+    const login = await call('POST', '/auth/login', { email: 'public@example.com', password: 'newpassword123' });
+    expect(login.status).toBe(200);
+    cookie = saved;
+  });
 });

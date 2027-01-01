@@ -256,10 +256,10 @@ export function buildPublicSeed(userId: string): Query[] {
     });
   };
   const quarters = [
-    { quarter: 1, label: 'Q1: January–March', focus: 'Foundation & momentum' },
-    { quarter: 2, label: 'Q2: April–June', focus: 'Execution & growth' },
-    { quarter: 3, label: 'Q3: July–September', focus: 'Expansion & refinement' },
-    { quarter: 4, label: 'Q4: October–December', focus: 'Consolidation & review' },
+    { quarter: 1, title: 'Q1 · January–March', focus: 'Foundation & momentum', start_date: '2027-01-01', end_date: '2027-03-31' },
+    { quarter: 2, title: 'Q2 · April–June', focus: 'Execution & growth', start_date: '2027-04-01', end_date: '2027-06-30' },
+    { quarter: 3, title: 'Q3 · July–September', focus: 'Expansion & refinement', start_date: '2027-07-01', end_date: '2027-09-30' },
+    { quarter: 4, title: 'Q4 · October–December', focus: 'Consolidation & review', start_date: '2027-10-01', end_date: '2027-12-31' },
   ];
   for (const qr of quarters) {
     ins('quarters', { id: randomUUID(), year: 2027, ...qr });
