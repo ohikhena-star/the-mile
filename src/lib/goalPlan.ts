@@ -10,6 +10,8 @@ export interface GoalPlanInput {
   weekdays: number[];
   dailyFocus?: string;
   createMilestones: boolean;
+  aiWeekly?: string[];
+  aiDaily?: string[];
 }
 
 export interface GeneratedGoalPlan {
@@ -26,6 +28,8 @@ export function buildGoalPlan({
   weekdays,
   dailyFocus,
   createMilestones,
+  aiWeekly,
+  aiDaily,
 }: GoalPlanInput): GeneratedGoalPlan {
   const safeWeeks = Math.max(1, Math.min(16, Math.round(weeks)));
   const activeDays = new Set(weekdays.length > 0 ? weekdays : [1, 2, 3, 4, 5]);
@@ -34,12 +38,13 @@ export function buildGoalPlan({
 
   const weeklyMilestones: GeneratedGoalPlan['weeklyMilestones'] = [];
   const dailyTasks: GeneratedGoalPlan['dailyTasks'] = [];
+  let aiDailyIdx = 0;
 
   for (let w = 0; w < safeWeeks; w++) {
     const weekStartDate = addDaysStr(startDate, w * 7);
     const weekEndDate = addDaysStr(weekStartDate, 6);
     const linkedMs = openMilestones.length > 0 ? openMilestones[w % openMilestones.length] : null;
-    const weekLabel = linkedMs ? `Week ${w + 1}: ${linkedMs.title}` : `Week ${w + 1}: ${goal.title}`;
+    const weekLabel = aiWeekly?.[w]?.trim() || (linkedMs ? `Week ${w + 1}: ${linkedMs.title}` : `Week ${w + 1}: ${goal.title}`);
 
     if (createMilestones) {
       const qNum = quarterOf(weekEndDate);
@@ -56,12 +61,15 @@ export function buildGoalPlan({
       const date = addDaysStr(weekStartDate, d);
       if (!activeDays.has(weekdayOf(date))) continue;
       dayIndex++;
+      const aiTitle = aiDaily?.[aiDailyIdx]?.trim();
+      aiDailyIdx++;
       const taskTitle =
-        dailyFocus?.trim()
+        aiTitle ||
+        (dailyFocus?.trim()
           ? `${focus} (W${w + 1}·D${dayIndex})`
           : linkedMs
             ? `${linkedMs.title} — step ${dayIndex}`
-            : `${goal.title} — W${w + 1} day ${dayIndex}`;
+            : `${goal.title} — W${w + 1} day ${dayIndex}`);
       dailyTasks.push({
         title: taskTitle,
         due_date: date,

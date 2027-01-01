@@ -576,6 +576,68 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
     }
   }
 
+  if (parts[0] === 'goals' && parts[1] === 'ai-plan' && method === 'POST') {
+    checkRateLimit(`ai_plan:${uid}`, 20, 60 * 60_000);
+    const { title, description, milestones, weeks, daysPerWeek, dailyFocus } = req.body ?? {};
+    if (typeof title !== 'string' || !title.trim()) throw new HttpError(400, 'Goal title is required');
+
+    const safeWeeks = Math.max(1, Math.min(12, Number(weeks) || 4));
+    const safeDays = Math.max(1, Math.min(7, Number(daysPerWeek) || 5));
+
+    const apiKey = process.env.AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY || process.env.NEON_AI_GATEWAY_TOKEN;
+    if (!apiKey) {
+      return json(200, { ok: false, configured: false, error: 'Add AI_GATEWAY_API_KEY or OPENAI_API_KEY in Vercel to enable AI step generation.' });
+    }
+
+    const baseUrl = process.env.AI_GATEWAY_API_KEY
+      ? 'https://ai-gateway.vercel.sh/v1'
+      : process.env.OPENAI_API_KEY
+        ? 'https://api.openai.com/v1'
+        : (process.env.NEON_AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1').replace(/\/$/, '');
+    const model = process.env.AI_MODEL || (process.env.AI_GATEWAY_API_KEY ? 'openai/gpt-4o-mini' : 'gpt-4o-mini');
+
+    const prompt = [
+      `Break down this annual goal into ${safeWeeks} weekly milestones and ${safeWeeks * safeDays} concrete daily tasks.`,
+      `Goal: ${title.trim()}`,
+      description ? `Description: ${String(description).slice(0, 300)}` : '',
+      Array.isArray(milestones) && milestones.length > 0 ? `Existing milestones: ${milestones.slice(0, 8).join('; ')}` : '',
+      dailyFocus ? `User focus note: ${String(dailyFocus).slice(0, 200)}` : '',
+      `Return ONLY valid JSON with this exact shape: {"weekly": ["Week 1: ...", ...], "daily": ["Actionable task 1", ...]} where weekly has ${safeWeeks} items and daily has ${safeWeeks * safeDays} short, specific, actionable items.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      const resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.5,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: 'You are a concise productivity planner. Reply only with valid JSON.' },
+            { role: 'user', content: prompt },
+          ],
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return json(200, { ok: false, configured: true, error: data?.error?.message || `AI request failed (${resp.status})` });
+      }
+      const raw = data?.choices?.[0]?.message?.content ?? '{}';
+      const parsed = JSON.parse(raw);
+      const weekly = Array.isArray(parsed.weekly) ? parsed.weekly.map((s: unknown) => String(s).trim()).filter(Boolean) : [];
+      const daily = Array.isArray(parsed.daily) ? parsed.daily.map((s: unknown) => String(s).trim()).filter(Boolean) : [];
+      return json(200, { ok: true, configured: true, weekly, daily });
+    } catch (err: any) {
+      return json(200, { ok: false, configured: true, error: err?.message || 'Could not parse AI response' });
+    }
+  }
+
   if (parts[0] === 'profile') {
     if (method === 'PATCH') {
       const { name, settings } = req.body ?? {};

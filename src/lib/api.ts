@@ -57,4 +57,6 @@ export const api = {
   socialDisconnect: (provider: 'youtube' | 'instagram') => request<{ ok: boolean }>('DELETE', `/social/${provider}`),
   loadDemo: () => request<{ ok: boolean }>('POST', '/demo/load', {}),
   clearDemo: () => request<{ ok: boolean }>('POST', '/demo/clear', {}),
+  aiGoalPlan: (b: { title: string; description?: string | null; milestones?: string[]; weeks: number; daysPerWeek: number; dailyFocus?: string }) =>
+    request<{ ok: boolean; configured?: boolean; weekly?: string[]; daily?: string[]; error?: string }>('POST', '/goals/ai-plan', b),
 };

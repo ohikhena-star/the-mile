@@ -42,8 +42,11 @@ export function Goals() {
     weekdays: number[];
     dailyFocus: string;
     createMilestones: boolean;
+    aiWeekly?: string[];
+    aiDaily?: string[];
   } | null>(null);
   const [savingPlan, setSavingPlan] = useState(false);
+  const [generatingAi, setGeneratingAi] = useState(false);
 
   const goalCategories = useMemo(() => getGoalCategories(settings?.customCategories), [settings?.customCategories]);
 
@@ -672,15 +675,18 @@ export function Goals() {
         wide
       >
         {planModal && (() => {
+          const ms = goalMilestones(data, planModal.goal.id, false);
           const preview = buildGoalPlan({
             goal: planModal.goal,
-            milestones: goalMilestones(data, planModal.goal.id, false),
+            milestones: ms,
             quarters,
             startDate: planModal.startDate,
             weeks: planModal.weeks,
             weekdays: planModal.weekdays,
             dailyFocus: planModal.dailyFocus,
             createMilestones: planModal.createMilestones,
+            aiWeekly: planModal.aiWeekly,
+            aiDaily: planModal.aiDaily,
           });
           return (
             <form
@@ -792,10 +798,43 @@ export function Goals() {
                 Also create weekly milestone checkpoints ({planModal.weeks})
               </label>
 
-              <div className="p-3 rounded-2xl bg-canvas border border-line/70 space-y-1.5">
-                <p className="text-xs font-medium text-ink">
-                  Preview: {preview.weeklyMilestones.length} weekly milestones · {preview.dailyTasks.length} daily tasks
-                </p>
+              <div className="p-3 rounded-2xl bg-canvas border border-line/70 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-ink">
+                    Preview: {preview.weeklyMilestones.length} weekly milestones · {preview.dailyTasks.length} daily tasks
+                  </p>
+                  <button
+                    type="button"
+                    disabled={generatingAi || savingPlan || planModal.weekdays.length === 0}
+                    onClick={async () => {
+                      setGeneratingAi(true);
+                      try {
+                        const res = await api.aiGoalPlan({
+                          title: planModal.goal.title,
+                          description: planModal.goal.description,
+                          milestones: ms.filter((m) => !m.done).map((m) => m.title),
+                          weeks: planModal.weeks,
+                          daysPerWeek: planModal.weekdays.length,
+                          dailyFocus: planModal.dailyFocus,
+                        });
+                        if (res.ok && (res.weekly?.length || res.daily?.length)) {
+                          setPlanModal((p) => (p ? { ...p, aiWeekly: res.weekly, aiDaily: res.daily } : p));
+                          toast('Smart steps generated', { tone: 'success' });
+                        } else {
+                          toast(res.error || 'Using standard breakdown', { tone: 'default' });
+                        }
+                      } catch (err) {
+                        toast((err as Error).message || 'AI generation failed', { tone: 'error' });
+                      } finally {
+                        setGeneratingAi(false);
+                      }
+                    }}
+                    className="btn-secondary text-[11px] py-1 px-2.5"
+                  >
+                    {generatingAi ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                    {generatingAi ? 'Generating…' : 'AI smart steps'}
+                  </button>
+                </div>
                 <div className="space-y-1 max-h-36 overflow-y-auto text-[11px] text-sub">
                   {preview.dailyTasks.slice(0, 6).map((tk, idx) => (
                     <div key={idx} className="flex items-center justify-between gap-2">
