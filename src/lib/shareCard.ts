@@ -72,7 +72,7 @@ function drawMileMark(ctx: CanvasRenderingContext2D, x: number, y: number, size:
   ctx.restore();
 }
 
-const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const FONT = '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif';
 
 function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
   const backdrop = dark ? '#09090b' : '#f1f1f3';
@@ -350,7 +350,7 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
   ctx.fillText('the-mile-bice.vercel.app', W / 2, cy + ch - 42);
 }
 
-function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
+function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload: ShareCardPayload, dark: boolean): number {
   const backdrop = dark ? '#09090b' : '#f4f4f6';
   const cardBg = dark ? '#111114' : '#ffffff';
   const ink = dark ? '#fafafa' : '#18181b';
@@ -359,15 +359,39 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
   const border = dark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.08)';
   const hairline = dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
 
-  ctx.fillStyle = backdrop;
-  ctx.fillRect(0, 0, W, H);
-
   const cx = 48;
   const cy = 48;
   const cw = W - 96;
-  const ch = H - 96;
   const R = 56;
   const bodyY = cy + 148;
+
+  // Pre-measure title & items to compute exact, balanced card height
+  ctx.font = `800 54px ${FONT}`;
+  const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
+  const rawBullets = payload.bullets ?? [];
+  const bullets =
+    rawBullets.length > 0
+      ? rawBullets.slice(0, 7)
+      : [`${/completed/i.test(payload.badge) ? '✓' : '○'} ${payload.title}`];
+  const extraCount = Math.max(0, rawBullets.length - 7);
+  const stats = payload.stats?.slice(0, 3) ?? [];
+
+  const eyebrowY = bodyY + 66;
+  const titleStartY = eyebrowY + 56;
+  const listStartY = titleStartY + titleLines.length * 64 + 14;
+  const listEndY = listStartY + (bullets.length - 1) * 68 + 20 + (extraCount > 0 ? 40 : 0);
+  const pillY = stats.length > 0 ? listEndY + 28 : listEndY;
+  const dividerY = stats.length > 0 ? pillY + 42 + 30 : listEndY + 28;
+  const footY = dividerY + 44;
+  const ch = footY + 38 - cy;
+  const H = cy + ch + 48;
+
+  // Resize canvas to exact height before drawing
+  ctx.canvas.height = H;
+
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, W, H);
+
   const bodyH = ch - 148;
 
   // Outer card drop shadow
@@ -428,7 +452,7 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
   ctx.textAlign = 'center';
   ctx.fillText(badgeText, cx + cw - 48 - badgeW / 2, cy + 76);
 
-  // Seamless overlapping inner sheet (only top corners rounded, bottom clipped smoothly)
+  // Seamless overlapping inner sheet
   ctx.save();
   ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(24,24,27,0.08)';
   ctx.shadowBlur = 24;
@@ -446,28 +470,20 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
 
   // Eyebrow + Hero Title inside inner sheet
   ctx.textAlign = 'left';
-  let y = bodyY + 68;
   ctx.fillStyle = muted;
   ctx.font = `700 18px ${FONT}`;
-  ctx.fillText((payload.kind === 'note' ? 'REFLECTION & NOTE' : 'TASK CHECKLIST'), cx + 52, y);
+  ctx.fillText(payload.kind === 'note' ? 'REFLECTION & NOTE' : 'TASK CHECKLIST', cx + 52, eyebrowY);
 
-  y += 58;
+  let y = titleStartY;
   ctx.fillStyle = ink;
   ctx.font = `800 54px ${FONT}`;
-  const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
   for (const line of titleLines) {
     ctx.fillText(line, cx + 52, y);
-    y += 66;
+    y += 64;
   }
 
   // Checklist rows with subtle hairline dividers
-  const rawBullets = payload.bullets ?? [];
-  const bullets =
-    rawBullets.length > 0
-      ? rawBullets.slice(0, 7)
-      : [`${/completed/i.test(payload.badge) ? '✓' : '○'} ${payload.title}`];
-
-  y += 14;
+  y = listStartY;
   bullets.forEach((raw, idx) => {
     const isDone = raw.startsWith('✓') || raw.startsWith('[x]');
     const label = raw.replace(/^(✓|○|\[x\]|\[ \])\s*/i, '').trim();
@@ -476,8 +492,8 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
       ctx.strokeStyle = hairline;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(cx + 52, y - 44);
-      ctx.lineTo(cx + cw - 52, y - 44);
+      ctx.moveTo(cx + 52, y - 42);
+      ctx.lineTo(cx + cw - 52, y - 42);
       ctx.stroke();
     }
 
@@ -506,17 +522,20 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
     }
 
     ctx.fillStyle = isDone ? ink : sub;
-    ctx.font = `${isDone ? '600' : '400'} 29px ${FONT}`;
+    ctx.font = `${isDone ? '600' : '400'} 28px ${FONT}`;
     const textLine = wrapLines(ctx, label, cw - 168, 1)[0] ?? '';
     ctx.fillText(textLine, cx + 108, y);
-    y += 72;
+    y += 68;
   });
 
-  // Compact metadata pills above footer
-  const stats = payload.stats?.slice(0, 3) ?? [];
-  const footY = cy + ch - 46;
+  if (extraCount > 0) {
+    ctx.fillStyle = muted;
+    ctx.font = `500 22px ${FONT}`;
+    ctx.fillText(`+${extraCount} more`, cx + 108, y - 14);
+  }
+
+  // Compact metadata pills cleanly spaced below list
   if (stats.length > 0) {
-    const pillY = footY - 88;
     let px = cx + 52;
     for (const st of stats) {
       const txt = `${st.label}: ${st.value}`;
@@ -539,8 +558,8 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
   ctx.strokeStyle = hairline;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(cx + 52, footY - 36);
-  ctx.lineTo(cx + cw - 52, footY - 36);
+  ctx.moveTo(cx + 52, dividerY);
+  ctx.lineTo(cx + cw - 52, dividerY);
   ctx.stroke();
 
   ctx.fillStyle = muted;
@@ -555,22 +574,21 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = border;
   ctx.stroke();
+  return H;
 }
 
 export function renderShareCardCanvas(payload: ShareCardPayload, theme: ShareCardTheme = 'white'): HTMLCanvasElement {
   const isStreakCard = payload.kind === 'streak' || payload.kind === 'win';
-  const bulletCount = Math.min(7, Math.max(1, payload.bullets?.length || 1));
   const W = 1080;
-  const H = isStreakCard ? 1320 : Math.max(760, Math.min(1240, 600 + bulletCount * 72));
   const canvas = document.createElement('canvas');
   canvas.width = W;
-  canvas.height = H;
+  canvas.height = isStreakCard ? 1320 : 1000;
   const ctx = canvas.getContext('2d')!;
 
   if (isStreakCard) {
-    drawCollectibleBadgeCard(ctx, W, H, payload, theme === 'black');
+    drawCollectibleBadgeCard(ctx, W, 1320, payload, theme === 'black');
   } else {
-    drawStackedFolderCard(ctx, W, H, payload, theme === 'black');
+    drawStackedFolderCard(ctx, W, payload, theme === 'black');
   }
   return canvas;
 }

@@ -30,8 +30,17 @@ export function ShareCardModal({
       setPreviewUrl('');
       return;
     }
-    const canvas = renderShareCardCanvas(payload, theme);
-    setPreviewUrl(canvas.toDataURL('image/png'));
+    let cancelled = false;
+    const render = () => {
+      if (cancelled) return;
+      const canvas = renderShareCardCanvas(payload, theme);
+      setPreviewUrl(canvas.toDataURL('image/png'));
+    };
+    render();
+    document.fonts?.ready.then(render);
+    return () => {
+      cancelled = true;
+    };
   }, [payload, theme]);
 
   return (
