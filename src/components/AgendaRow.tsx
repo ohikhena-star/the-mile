@@ -1,10 +1,12 @@
 import React from 'react';
 import { Icon } from '@iconify/react';
+import { Edit3, Trash2 } from 'lucide-react';
 import { CheckCircle } from './ui';
 import { catMeta } from '@/lib/constants';
 import { fmtDate, fmtTime } from '@/lib/dates';
 import { isOpen } from '@/lib/items';
 import { reflectionsFor, setStatus } from '@/lib/actions';
+import { db, toast } from '@/lib/store';
 import { ui } from '@/lib/ui';
 import type { AgendaItem } from '@/lib/types';
 
@@ -78,10 +80,43 @@ export function AgendaRow({
         </div>
       </div>
 
-      {/* Priority dot on right */}
-      {item.priority === 'high' && isOpen(item.status) && (
-        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" title="High priority" />
-      )}
+      {/* Priority dot + quick Edit / Delete */}
+      <div className="flex items-center gap-1 shrink-0">
+        {item.priority === 'high' && isOpen(item.status) && (
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1" title="High priority" />
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (item.kind === 'task' && item.task) ui.openTaskEditor(item.task);
+            else if (item.rec) ui.openRecurringEditor(item.rec);
+          }}
+          className="p-1.5 rounded-full text-faint hover:text-ink hover:bg-muted transition md:opacity-0 md:group-hover:opacity-100"
+          aria-label="Edit task"
+          title="Edit"
+        >
+          <Edit3 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={async (e) => {
+            e.stopPropagation();
+            if (item.kind === 'task' && item.task) {
+              await db.remove('tasks', item.task.id);
+              toast('Task deleted');
+            } else if (item.rec) {
+              await db.remove('recurring_tasks', item.rec.id);
+              toast('Recurring task deleted');
+            }
+          }}
+          className="p-1.5 rounded-full text-faint hover:text-rose-500 hover:bg-muted transition md:opacity-0 md:group-hover:opacity-100"
+          aria-label="Delete task"
+          title="Delete"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 }

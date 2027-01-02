@@ -167,8 +167,10 @@ export function NoteEditor({
   useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    if (el.innerHTML !== value) el.innerHTML = sanitizeNoteHtml(value);
-  }, []);
+    if (document.activeElement === el) return;
+    const clean = sanitizeNoteHtml(value);
+    if (el.innerHTML !== clean) el.innerHTML = clean;
+  }, [value]);
 
   useEffect(() => {
     if (!insertSignal || !editorRef.current) return;

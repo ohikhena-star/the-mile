@@ -495,8 +495,37 @@ export function Settings() {
               </div>
             ))}
             <div className="flex items-center justify-between px-3.5 py-2.5 text-xs">
-              <span className="text-ink">Browser push alerts (urgent only)</span>
-              <Switch checked={!!rem?.browser} disabled={!rem?.enabled} onChange={toggleBrowser} />
+              <span className="text-ink">Browser & OS push alerts</span>
+              <div className="flex items-center gap-2">
+                {rem?.enabled && rem?.browser && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        if ('serviceWorker' in navigator) {
+                          const reg = await navigator.serviceWorker.ready;
+                          await reg.showNotification('The Mile — Reminder test', {
+                            body: 'OS notifications are active for your tasks and deadlines.',
+                            icon: '/icon.svg',
+                          });
+                        } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                          new Notification('The Mile — Reminder test', {
+                            body: 'OS notifications are active for your tasks and deadlines.',
+                            icon: '/icon.svg',
+                          });
+                        }
+                        toast('Test notification sent', { tone: 'success' });
+                      } catch {
+                        toast('Could not send notification — check browser permissions', { tone: 'error' });
+                      }
+                    }}
+                    className="text-[11px] text-sub hover:text-ink underline"
+                  >
+                    Test
+                  </button>
+                )}
+                <Switch checked={!!rem?.browser} disabled={!rem?.enabled} onChange={toggleBrowser} />
+              </div>
             </div>
           </div>
         </div>

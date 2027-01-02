@@ -102,7 +102,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
       if (sessionStorage.getItem(key)) continue;
       sessionStorage.setItem(key, '1');
       try {
-        new Notification(n.title, { body: n.detail, icon: '/icon.svg' });
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready
+            .then((reg) => reg.showNotification(n.title, { body: n.detail, icon: '/icon.svg', tag: n.id }))
+            .catch(() => new Notification(n.title, { body: n.detail, icon: '/icon.svg' }));
+        } else {
+          new Notification(n.title, { body: n.detail, icon: '/icon.svg' });
+        }
       } catch {
         /* ignore */
       }

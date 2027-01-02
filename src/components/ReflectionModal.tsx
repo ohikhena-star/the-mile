@@ -40,7 +40,13 @@ export function ReflectionModal() {
   }, [promptsOpen]);
 
   useEffect(() => {
-    if (!req) return;
+    if (!req) {
+      setTitle('');
+      setSubtitle('');
+      setBody('');
+      setPromptsOpen(false);
+      return;
+    }
     const k = existing?.kind ?? (item ? kindForCategory(item.category, item.reflectionKind) : 'general');
     setKind(k);
     setTitle(existing?.title ?? item?.title ?? '');

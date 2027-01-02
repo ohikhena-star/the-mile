@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Flame, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Flame, Loader2, Plus, Share2, Trash2 } from 'lucide-react';
 import { Badge, CheckCircle, Modal, PageHeader, ProgressBar } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { getCategories, catMeta } from '@/lib/constants';
 import { MONTHS, addDaysStr, daysInMonthOf, fmtDate, monthRange, rangeDays, today, weekStart } from '@/lib/dates';
+import { shareContent } from '@/lib/share';
 import { habitLogMap, habitScheduled, habitStreaks, habitStats } from '@/lib/stats';
 import { db, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
@@ -223,7 +224,20 @@ export function Habits() {
                   {MONTHS[monthCursor - 1]}: {mStat.pct}% ({mStat.done}/{mStat.scheduled}) · Streak: {streaks.current}d · Best: {streaks.best}d · Total: {streaks.total}d
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    shareContent(
+                      `${activeHabit.icon || '🔥'} ${activeHabit.name} — ${streaks.current}-day streak!`,
+                      `Current streak: ${streaks.current} days\nBest streak: ${streaks.best} days\nTotal check-ins: ${streaks.total} (${mStat.pct}% this month on The Mile)`,
+                    )
+                  }
+                  className="btn-secondary text-xs shrink-0"
+                  title="Share streak"
+                >
+                  <Share2 className="w-3.5 h-3.5" /> Share
+                </button>
                 <Select
                   value={String(monthCursor)}
                   onChange={(v) => setMonthCursor(Number(v))}
@@ -238,6 +252,23 @@ export function Habits() {
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-3 rounded-2xl bg-canvas border border-line/70 text-center">
+                <p className="text-[11px] text-sub">Current streak</p>
+                <p className="text-lg font-bold text-ink mt-0.5 inline-flex items-center gap-1 justify-center">
+                  <Flame className="w-4 h-4 text-amber-500" /> {streaks.current}d
+                </p>
+              </div>
+              <div className="p-3 rounded-2xl bg-canvas border border-line/70 text-center">
+                <p className="text-[11px] text-sub">Best streak</p>
+                <p className="text-lg font-bold text-ink mt-0.5">{streaks.best}d</p>
+              </div>
+              <div className="p-3 rounded-2xl bg-canvas border border-line/70 text-center">
+                <p className="text-[11px] text-sub">Total check-ins</p>
+                <p className="text-lg font-bold text-ink mt-0.5">{streaks.total}</p>
               </div>
             </div>
 

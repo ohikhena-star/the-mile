@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Flame, Share2 } from 'lucide-react';
 import { addDaysStr, fmtDate, rangeDays, today, weekStart } from '@/lib/dates';
+import { shareContent } from '@/lib/share';
 import { useData } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 
@@ -46,7 +48,7 @@ export function CelebrationCard() {
     return () => timers.forEach(clearTimeout);
   }, [c?.title, c?.doneCount]);
 
-  const weekDays = useMemo(() => {
+  const { weekDays, streak } = useMemo(() => {
     const t = today();
     const ws = weekStart(t);
     const days = rangeDays(ws, addDaysStr(ws, 6));
@@ -57,14 +59,26 @@ export function CelebrationCard() {
     for (const occ of data.task_occurrences) {
       if (occ.status === 'completed' && occ.due_date) doneDates.add(occ.due_date);
     }
-    return days.map((d) => ({
-      date: d,
-      label: fmtDate(d, 'EEE'),
-      dayNum: Number(d.slice(8, 10)),
-      done: d <= t && doneDates.has(d),
-      isToday: d === t,
-    }));
-  }, [data.tasks, data.task_occurrences, c?.doneCount]);
+    for (const hl of data.habit_logs) {
+      if (hl.done && hl.log_date) doneDates.add(hl.log_date);
+    }
+    let s = 0;
+    let cursor = t;
+    while (doneDates.has(cursor) && s < 365) {
+      s++;
+      cursor = addDaysStr(cursor, -1);
+    }
+    return {
+      streak: s,
+      weekDays: days.map((d) => ({
+        date: d,
+        label: fmtDate(d, 'EEE'),
+        dayNum: Number(d.slice(8, 10)),
+        done: d <= t && doneDates.has(d),
+        isToday: d === t,
+      })),
+    };
+  }, [data.tasks, data.task_occurrences, data.habit_logs, c?.doneCount]);
 
   if (!c) return null;
 
@@ -144,6 +158,9 @@ export function CelebrationCard() {
                 <span>{c.doneCount === 1 ? 'Task Done!' : 'Tasks Done!'}</span>
               </div>
               <p className="text-xs text-sub truncate px-2">{c.title}</p>
+              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 text-[11px] font-semibold">
+                <Flame className="w-3 h-3" /> {streak}-day streak
+              </div>
             </div>
 
             {/* 7-Day Week Strip */}
@@ -172,13 +189,27 @@ export function CelebrationCard() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => ui.closeCelebration()}
-          className="w-full h-11 rounded-full bg-ink text-surface text-sm font-semibold hover:opacity-90 transition"
-        >
-          Claim
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              shareContent(
+                `The Mile — ${c.doneCount} ${c.doneCount === 1 ? 'task' : 'tasks'} done!`,
+                `Completed "${c.title}" (${streak}-day streak on The Mile).`,
+              )
+            }
+            className="h-11 px-4 rounded-full bg-muted text-ink text-xs font-semibold hover:bg-line/70 transition inline-flex items-center gap-1.5 shrink-0"
+          >
+            <Share2 className="w-3.5 h-3.5" /> Share
+          </button>
+          <button
+            type="button"
+            onClick={() => ui.closeCelebration()}
+            className="flex-1 h-11 rounded-full bg-ink text-surface text-sm font-semibold hover:opacity-90 transition"
+          >
+            Claim
+          </button>
+        </div>
       </div>
     </div>
   );

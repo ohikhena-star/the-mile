@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
-import { ArrowLeft, Check, Edit3, Loader2, MessageSquarePlus, Plus, Search, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Check, Edit3, Loader2, MessageSquarePlus, Plus, Search, Share2, Square, Trash2, X } from 'lucide-react';
 import { NoteEditor, noteStyleClasses, sanitizeNoteHtml } from '@/components/NoteEditor';
 import { Badge, EmptyState, PageHeader, Tabs } from '@/components/ui';
 import { fmtDate, today } from '@/lib/dates';
+import { shareContent, stripHtml } from '@/lib/share';
 import { JOURNAL_KINDS, journalKind, reflectionKind, type JournalKind } from '@/lib/prompts';
 import { db, toast, useData } from '@/lib/store';
 import { ui } from '@/lib/ui';
@@ -186,6 +187,21 @@ export function Journal() {
               <span className="text-sm font-medium text-sub truncate">{kindMeta.label}</span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  shareContent(
+                    editor.title?.trim() || kindMeta.label,
+                    `${editor.answers?.__subtitle ? `${editor.answers.__subtitle}\n\n` : ''}${stripHtml(editor.body ?? '')}`.trim(),
+                  )
+                }
+                disabled={savingNote}
+                className="w-9 h-9 rounded-full bg-canvas border border-line text-sub hover:text-ink hover:bg-muted transition flex items-center justify-center"
+                aria-label="Share note"
+                title="Share note"
+              >
+                <Share2 className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => setEditor(null)}

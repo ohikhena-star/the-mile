@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Copy, Edit3, ExternalLink, MessageSquarePlus, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Calendar, CalendarPlus, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
 import { Select } from './Select';
 import { DateField, TimeField } from './DateTimePickers';
 import { getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
+import { suggestSubtasks } from '@/lib/goalPlan';
+import { downloadReminderIcs } from '@/lib/ics';
+import { shareContent } from '@/lib/share';
 import { findItem, subtasksOf } from '@/lib/items';
 import { duplicateTask, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
 import { REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
 import { describeRule, FREQ_LABEL, type Freq } from '@/lib/recurrence';
-import { db, toast, useData, useSettings } from '@/lib/store';
+import { api } from '@/lib/api';
+import { db, refresh, toast, useData, useSettings } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
-import type { Row, TaskStatus } from '@/lib/types';
+import type { BatchOp, Row, TaskStatus } from '@/lib/types';
 
 /* ------------------------------------------------------------------ */
 /* 1. Fast Quick Add                                                   */
@@ -498,9 +502,11 @@ export function RecurringEditorModal() {
 export function ItemDetailModal() {
   const key = useUi((s) => s.itemKey);
   const data = useData();
+  const settings = useSettings();
   const item = key ? findItem(data, key) : null;
   const [reschedDate, setReschedDate] = useState('');
   const [subTitle, setSubTitle] = useState('');
+  const [breaking, setBreaking] = useState(false);
 
   useEffect(() => {
     if (item) setReschedDate(item.date);
@@ -578,7 +584,41 @@ export function ItemDetailModal() {
         {/* Subtasks (one-off tasks) */}
         {item.kind === 'task' && (
           <div>
-            <p className="label mb-1.5">Subtasks ({subs.filter((s) => s.status === 'completed').length}/{subs.length})</p>
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="label mb-0">Subtasks ({subs.filter((s) => s.status === 'completed').length}/{subs.length})</p>
+              <button
+                type="button"
+                disabled={breaking}
+                onClick={async () => {
+                  if (breaking) return;
+                  setBreaking(true);
+                  try {
+                    const steps = suggestSubtasks(item.title, item.category);
+                    const ops: BatchOp[] = steps.map((title) => ({
+                      op: 'insert',
+                      table: 'tasks',
+                      data: {
+                        id: uid(),
+                        parent_id: item.task!.id,
+                        title,
+                        category: item.category,
+                        priority: 'medium',
+                        status: 'not_started',
+                      },
+                    }));
+                    await api.batch(ops);
+                    await refresh();
+                    toast(`Added ${steps.length} subtasks`, { tone: 'success' });
+                  } finally {
+                    setBreaking(false);
+                  }
+                }}
+                className="btn-ghost text-xs"
+              >
+                {breaking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                Auto-break
+              </button>
+            </div>
             <div className="space-y-1.5 mb-2">
               {subs.map((st) => {
                 const done = st.status === 'completed';
@@ -665,7 +705,7 @@ export function ItemDetailModal() {
 
         {/* Footer actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line/60">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {item.kind === 'task' ? (
               <>
                 <button type="button" onClick={() => { ui.closeItem(); ui.openTaskEditor(item.task!); }} className="btn-secondary text-xs">
@@ -687,10 +727,46 @@ export function ItemDetailModal() {
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => { ui.closeItem(); ui.openRecurringEditor(item.rec!); }} className="btn-secondary text-xs">
-                <Repeat className="w-3.5 h-3.5" /> Edit recurring rule
-              </button>
+              <>
+                <button type="button" onClick={() => { ui.closeItem(); ui.openRecurringEditor(item.rec!); }} className="btn-secondary text-xs">
+                  <Repeat className="w-3.5 h-3.5" /> Edit rule
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await db.remove('recurring_tasks', item.rec!.id);
+                    ui.closeItem();
+                    toast('Recurring rule deleted');
+                  }}
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              </>
             )}
+            <button
+              type="button"
+              onClick={() =>
+                shareContent(
+                  item.title,
+                  `${item.date ? `Due: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}${subs.length ? `\nSubtasks:\n${subs.map((s) => `- [${s.status === 'completed' ? 'x' : ' '}] ${s.title}`).join('\n')}` : ''}`.trim() || item.category,
+                )
+              }
+              className="btn-ghost text-xs"
+            >
+              <Share2 className="w-3.5 h-3.5" /> Share
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                downloadReminderIcs(item, settings?.reminders?.leadMinutes ?? 15);
+                toast('Calendar reminder downloaded', { tone: 'success' });
+              }}
+              className="btn-ghost text-xs"
+              title="Add reminder to device calendar"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" /> Remind
+            </button>
           </div>
           {item.status !== 'completed' && (
             <button type="button" onClick={() => ui.openReflection(item.key, { completing: true })} className="btn-primary text-xs">

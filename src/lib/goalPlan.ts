@@ -80,6 +80,41 @@ export function nextMondayFrom(dateStr: string): string {
   return mon >= dateStr ? mon : addDaysStr(mon, 7);
 }
 
+/**
+ * Generates 3-4 concrete, verb-first subtasks to break down a single task.
+ */
+export function suggestSubtasks(title: string, category?: string | null): string[] {
+  const clean = title.trim();
+  const short = clean.length > 32 ? `${clean.slice(0, 29).trim()}…` : clean;
+  if (category === 'business') {
+    return [
+      `Clarify outcome & key details for ${short}`,
+      `Draft or prepare main deliverable`,
+      `Send, publish, or share with stakeholders`,
+      `Log follow-up or next step`,
+    ];
+  }
+  if (category === 'finance') {
+    return [
+      `Gather figures & statements for ${short}`,
+      `Execute transfer or update ledger`,
+      `Verify balance & note next target`,
+    ];
+  }
+  if (category === 'fitness') {
+    return [
+      `Warm up (5–10 mins)`,
+      `Complete main session: ${short}`,
+      `Cool down, hydrate & log session`,
+    ];
+  }
+  return [
+    `Outline first concrete step for ${short}`,
+    `Complete core 25-min focus block`,
+    `Review & wrap up ${short}`,
+  ];
+}
+
 export function buildGoalPlan({
   goal,
   milestones,
