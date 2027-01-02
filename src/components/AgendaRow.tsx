@@ -6,8 +6,8 @@ import { CheckCircle, PriorityFlag } from './ui';
 import { catMeta } from '@/lib/constants';
 import { fmtDate, fmtTime } from '@/lib/dates';
 import { isOpen } from '@/lib/items';
-import { reflectionsFor, setStatus } from '@/lib/actions';
-import { db, toast } from '@/lib/store';
+import { occurrenceUpsert, reflectionsFor, setStatus } from '@/lib/actions';
+import { commit, db, toast } from '@/lib/store';
 import { ui } from '@/lib/ui';
 import type { AgendaItem } from '@/lib/types';
 
@@ -182,9 +182,16 @@ export function AgendaRow({
                   });
                 } else if (item.rec) {
                   const id = item.rec.id;
+                  const dayLabel = item.date ? fmtDate(item.date, 'EEE, d MMM') : 'this day';
                   ui.askConfirm({
                     title: 'Delete recurring task?',
-                    message: `Are you sure you want to delete "${item.title}" and all future occurrences?`,
+                    message: `Delete "${item.title}" for ${dayLabel} only, or delete the entire recurring series?`,
+                    altLabel: 'This day only',
+                    onAlt: async () => {
+                      await commit([occurrenceUpsert(item, { status: 'cancelled' }).op]);
+                      toast('Removed for this day');
+                    },
+                    confirmLabel: 'Delete all',
                     onConfirm: async () => {
                       await db.remove('recurring_tasks', id);
                       toast('Recurring task deleted');

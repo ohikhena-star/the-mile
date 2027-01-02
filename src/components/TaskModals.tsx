@@ -5,15 +5,15 @@ import { ShareCardModal } from './ShareCardModal';
 import { Select } from './Select';
 import { DateField, TimeField } from './DateTimePickers';
 import { catMeta, getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
-import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
+import { addDaysStr, fmtDate, fmtTime, hhmm, today, uid, weekdayOf } from '@/lib/dates';
 import { suggestSubtasks } from '@/lib/goalPlan';
 import type { ShareCardPayload } from '@/lib/shareCard';
 import { findItem, subtasksOf } from '@/lib/items';
-import { reflectionsFor, reschedule, setStatus } from '@/lib/actions';
+import { occurrenceUpsert, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
 import { REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
 import { describeRule, FREQ_LABEL, type Freq } from '@/lib/recurrence';
 import { api } from '@/lib/api';
-import { db, refresh, toast, useData, useSettings } from '@/lib/store';
+import { commit, db, refresh, toast, useData, useSettings } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 import type { BatchOp, Row, TaskStatus } from '@/lib/types';
 
@@ -29,6 +29,7 @@ export function QuickAddModal() {
   const [category, setCategory] = useState('personal');
   const [priority, setPriority] = useState('medium');
   const [dueDate, setDueDate] = useState(today());
+  const [endDate, setEndDate] = useState('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [goalId, setGoalId] = useState('');
@@ -38,12 +39,22 @@ export function QuickAddModal() {
   const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
   const [busy, setBusy] = useState(false);
 
+  function alignToWeekdays(baseDate: string, days: number[]): string {
+    if (!baseDate || days.length === 0) return baseDate;
+    for (let offset = 0; offset < 7; offset++) {
+      const candidate = addDaysStr(baseDate, offset);
+      if (days.includes(weekdayOf(candidate))) return candidate;
+    }
+    return baseDate;
+  }
+
   useEffect(() => {
     if (!defaults) return;
     setTitle('');
     setCategory(defaults.category ?? 'personal');
     setPriority('medium');
     setDueDate(defaults.date ?? today());
+    setEndDate('');
     setStartTime(defaults.start_time ?? '');
     setEndTime('');
     setGoalId(defaults.goal_id ?? '');
@@ -60,16 +71,19 @@ export function QuickAddModal() {
     setBusy(true);
     try {
       if (isRec && !defaults?.parent_id) {
+        const activeDays = freq === 'weekly' || freq === 'custom' ? weekdays : freq === 'weekdays' ? [1, 2, 3, 4, 5] : [];
+        const alignedStart = activeDays.length > 0 ? alignToWeekdays(dueDate || today(), activeDays) : dueDate || today();
         const row = await db.insert('recurring_tasks', {
           title: title.trim(),
           category,
           priority,
-          start_date: dueDate || today(),
+          start_date: alignedStart,
+          end_date: endDate || null,
           start_time: startTime || null,
           end_time: endTime || null,
           freq,
           interval: 1,
-          weekdays: freq === 'weekly' || freq === 'custom' ? weekdays : freq === 'weekdays' ? [1, 2, 3, 4, 5] : [],
+          weekdays: activeDays,
           goal_id: goalId || null,
           project_id: projectId || null,
           active: true,
@@ -157,28 +171,60 @@ export function QuickAddModal() {
         {!defaults.parent_id && (
           <div className="pt-1">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
-              <input type="checkbox" checked={isRec} onChange={(e) => setIsRec(e.target.checked)} className="rounded" />
+              <input
+                type="checkbox"
+                checked={isRec}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setIsRec(checked);
+                  if (checked && (freq === 'weekly' || freq === 'custom')) {
+                    setDueDate((d) => alignToWeekdays(d, weekdays));
+                  }
+                }}
+                className="rounded"
+              />
               Repeat on a schedule
             </label>
             {isRec && (
               <div className="mt-2.5 p-3 rounded-xl bg-canvas border border-line space-y-2.5">
-                <Select
-                  value={freq}
-                  onChange={(v) => setFreq(v as Freq)}
-                  options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="label">Frequency</label>
+                    <Select
+                      value={freq}
+                      onChange={(v) => {
+                        const next = v as Freq;
+                        setFreq(next);
+                        if (next === 'weekdays') setDueDate((d) => alignToWeekdays(d, [1, 2, 3, 4, 5]));
+                        else if (next === 'weekly' || next === 'custom') setDueDate((d) => alignToWeekdays(d, weekdays));
+                      }}
+                      options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">End date (optional)</label>
+                    <DateField value={endDate} onChange={setEndDate} />
+                  </div>
+                </div>
                 {(freq === 'weekly' || freq === 'custom') && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setWeekdays((w) => (w.includes(i) ? w.filter((x) => x !== i) : [...w, i]))}
-                        className={`px-2.5 py-1 rounded-full text-xs border ${weekdays.includes(i) ? 'bg-ink text-surface border-ink' : 'bg-surface text-sub border-line'}`}
-                      >
-                        {d}
-                      </button>
-                    ))}
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            const nextDays = weekdays.includes(i) ? weekdays.filter((x) => x !== i) : [...weekdays, i];
+                            setWeekdays(nextDays);
+                            if (nextDays.length > 0) setDueDate((cur) => alignToWeekdays(cur, nextDays));
+                          }}
+                          className={`px-2.5 py-1 rounded-full text-xs border ${weekdays.includes(i) ? 'bg-ink text-surface border-ink' : 'bg-surface text-sub border-line'}`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-sub">Starts on {fmtDate(dueDate, 'EEE, d MMM yyyy')}</p>
                   </div>
                 )}
               </div>
@@ -784,17 +830,25 @@ export function ItemDetailModal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const dayLabel = item.date ? fmtDate(item.date, 'EEE, d MMM') : 'this day';
                     ui.askConfirm({
-                      title: 'Delete recurring rule?',
-                      message: `Are you sure you want to delete "${item.title}"?`,
+                      title: 'Delete recurring task?',
+                      message: `Delete "${item.title}" for ${dayLabel} only, or delete the entire recurring series?`,
+                      altLabel: 'This day only',
+                      onAlt: async () => {
+                        await commit([occurrenceUpsert(item, { status: 'cancelled' }).op]);
+                        ui.closeItem();
+                        toast('Removed for this day');
+                      },
+                      confirmLabel: 'Delete all',
                       onConfirm: async () => {
                         await db.remove('recurring_tasks', item.rec!.id);
                         ui.closeItem();
                         toast('Recurring rule deleted');
                       },
-                    })
-                  }
+                    });
+                  }}
                   className="btn-ghost text-xs text-rose-600"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Delete

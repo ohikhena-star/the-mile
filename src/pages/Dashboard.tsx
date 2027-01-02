@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Share2 } from 'lucide-react';
 import { AgendaRow } from '@/components/AgendaRow';
+import { TimeGroupedAgenda } from '@/components/TimeGroupedAgenda';
 import { DesktopUtilities } from '@/components/Layout';
 import { WeekStrip } from '@/components/WeekStrip';
 import { Tabs } from '@/components/ui';
@@ -94,7 +95,7 @@ export function Dashboard() {
           todayPending.length === 0 ? (
             <p className="text-xs text-sub py-6 text-center">No pending tasks for {selectedDay === t ? 'today' : fmtDate(selectedDay, 'd MMM')}.</p>
           ) : (
-            <div className="space-y-2">{todayPending.map((item) => <AgendaRow key={item.key} item={item} />)}</div>
+            <TimeGroupedAgenda items={todayPending} />
           )
         )}
 
@@ -102,7 +103,7 @@ export function Dashboard() {
           todayDone.length === 0 ? (
             <p className="text-xs text-sub py-6 text-center">No completed tasks yet for this day.</p>
           ) : (
-            <div className="space-y-2">{todayDone.map((item) => <AgendaRow key={item.key} item={item} />)}</div>
+            <TimeGroupedAgenda items={todayDone} />
           )
         )}
 

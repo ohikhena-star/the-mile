@@ -66,6 +66,7 @@ export function agenda(data: Data, from: string, to: string, opts: { includeBloc
     if (rec.is_block && !opts.includeBlocks) continue;
     for (const d of expand(rec, from, to)) {
       const occ = occByKey.get(`${rec.id}:${d}`);
+      if (occ?.status === 'cancelled') continue;
       const item = fromOccurrence(rec, d, occ);
       seen.add(item.key);
       if (item.date >= from && item.date <= to) items.push(item);
@@ -75,6 +76,7 @@ export function agenda(data: Data, from: string, to: string, opts: { includeBloc
   for (const o of data.task_occurrences) {
     const key = `r:${o.recurring_id}:${o.occurrence_date}`;
     if (seen.has(key)) continue;
+    if (o.status === 'cancelled') continue;
     if (o.scheduled_date < from || o.scheduled_date > to) continue;
     const rec = recById.get(o.recurring_id);
     if (!rec || (rec.is_block && !opts.includeBlocks)) continue;

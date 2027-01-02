@@ -16,6 +16,8 @@ export interface ConfirmState {
   message: string;
   confirmLabel?: string;
   onConfirm: () => Promise<void> | void;
+  altLabel?: string;
+  onAlt?: () => Promise<void> | void;
 }
 interface UiState {
   quickAdd: QuickAddDefaults | null;

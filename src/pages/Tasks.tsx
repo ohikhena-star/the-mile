@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowUp, CalendarClock, CheckSquare, Loader2, Plus, Repeat, Search, Share2 } from 'lucide-react';
 import { AgendaRow } from '@/components/AgendaRow';
+import { TimeGroupedAgenda } from '@/components/TimeGroupedAgenda';
 import { Select } from '@/components/Select';
 import { Badge, CategoryPill, EmptyState, PageHeader, Tabs } from '@/components/ui';
 import { getCategories, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
@@ -186,7 +187,7 @@ export function Tasks() {
           {filter(todayList).length === 0 ? (
             <EmptyState icon={<CheckSquare className="w-5 h-5" />} title="Nothing matching for today" action={<button onClick={() => ui.openQuickAdd({ date: t })} className="btn-primary text-xs">Add a task</button>} />
           ) : (
-            filter(todayList).map((item) => <AgendaRow key={item.key} item={item} />)
+            <TimeGroupedAgenda items={filter(todayList)} />
           )}
         </div>
       )}

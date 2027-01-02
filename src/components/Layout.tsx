@@ -56,10 +56,28 @@ function GlobalConfirmModal() {
           <h2 className="text-base font-semibold text-ink">{confirm.title}</h2>
           <p className="text-xs sm:text-sm text-sub leading-relaxed">{confirm.message}</p>
         </div>
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" onClick={() => ui.closeConfirm()} className="btn-secondary" disabled={busy}>
             Cancel
           </button>
+          {confirm.altLabel && confirm.onAlt && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await confirm.onAlt!();
+                  ui.closeConfirm();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="btn-secondary text-xs"
+            >
+              {confirm.altLabel}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
