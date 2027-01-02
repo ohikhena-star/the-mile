@@ -351,99 +351,135 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
 }
 
 function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
-  const backdrop = dark ? '#09090b' : '#f1f1f3';
+  const backdrop = dark ? '#09090b' : '#f4f4f6';
   const cardBg = dark ? '#111114' : '#ffffff';
   const ink = dark ? '#fafafa' : '#18181b';
   const sub = dark ? '#a1a1aa' : '#71717a';
   const muted = dark ? '#52525b' : '#a1a1aa';
-  const border = dark ? '#27272a' : 'rgba(24,24,27,0.07)';
+  const border = dark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.08)';
+  const hairline = dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
 
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, W, H);
 
-  const cx = 88;
-  const cy = 88;
-  const cw = W - 176;
-  const ch = H - 176;
-  const headerH = 186;
-  const bodyY = cy + 136;
-  const bodyH = ch - 136;
+  const cx = 48;
+  const cy = 48;
+  const cw = W - 96;
+  const ch = H - 96;
+  const R = 56;
+  const bodyY = cy + 148;
+  const bodyH = ch - 148;
 
-  // Outer card shadow
+  // Outer card drop shadow
   ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(24, 24, 27, 0.11)';
-  ctx.shadowBlur = 52;
-  ctx.shadowOffsetY = 22;
-  roundRect(ctx, cx, cy, cw, ch, 52);
-  ctx.fillStyle = dark ? '#18181b' : '#e4e4e7';
+  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.7)' : 'rgba(24, 24, 27, 0.12)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 18;
+  roundRect(ctx, cx, cy, cw, ch, R);
+  ctx.fillStyle = dark ? '#1c1c20' : '#e4e4e7';
   ctx.fill();
   ctx.restore();
 
-  // Top folder header band (clean, minimal like Reminders card)
-  roundRect(ctx, cx, cy, cw, headerH, 52);
-  const grad = ctx.createLinearGradient(cx, cy, cx + cw, cy + headerH);
+  // Clip everything inside the outer rounded silhouette so edges are 100% smooth
+  ctx.save();
+  roundRect(ctx, cx, cy, cw, ch, R);
+  ctx.clip();
+
+  // Tactile gradient folder header band (extends behind bodyY for seamless overlap)
+  const headerGrad = ctx.createLinearGradient(cx, cy, cx + cw, bodyY + 60);
   if (dark) {
-    grad.addColorStop(0, '#27272a');
-    grad.addColorStop(1, '#18181b');
+    headerGrad.addColorStop(0, '#27272a');
+    headerGrad.addColorStop(0.5, '#1f1f23');
+    headerGrad.addColorStop(1, '#18181b');
   } else {
-    grad.addColorStop(0, '#e4e4e7');
-    grad.addColorStop(1, '#d4d4d8');
+    headerGrad.addColorStop(0, '#d4d4d8');
+    headerGrad.addColorStop(0.5, '#e4e4e7');
+    headerGrad.addColorStop(1, '#d4d4d8');
   }
-  ctx.fillStyle = grad;
-  ctx.fill();
+  ctx.fillStyle = headerGrad;
+  ctx.fillRect(cx, cy, cw, 240);
+
+  // Subtle top sheen on folder header
+  const sheen = ctx.createRadialGradient(cx + cw * 0.35, cy, 10, cx + cw * 0.35, cy, cw * 0.65);
+  sheen.addColorStop(0, dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.55)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(cx, cy, cw, 240);
 
   // Top-left brand & subtitle
   ctx.textAlign = 'left';
   ctx.fillStyle = ink;
-  ctx.font = `600 28px ${FONT}`;
-  ctx.fillText('The Mile', cx + 52, cy + 62);
+  ctx.font = `700 28px ${FONT}`;
+  ctx.fillText('The Mile', cx + 48, cy + 64);
 
   ctx.fillStyle = dark ? '#a1a1aa' : '#52525b';
   ctx.font = `500 22px ${FONT}`;
   const topSub = payload.subtitle || '2027 Personal OS';
-  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 52, cy + 96);
+  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 48, cy + 98);
 
   // Top-right frosted pill
   ctx.font = `600 22px ${FONT}`;
   const badgeText = payload.badge;
-  const badgeW = Math.max(108, ctx.measureText(badgeText).width + 44);
-  roundRect(ctx, cx + cw - 52 - badgeW, cy + 44, badgeW, 48, 24);
-  ctx.fillStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.09)';
+  const badgeW = Math.max(112, ctx.measureText(badgeText).width + 44);
+  roundRect(ctx, cx + cw - 48 - badgeW, cy + 44, badgeW, 48, 24);
+  ctx.fillStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.65)';
   ctx.fill();
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
-  ctx.fillText(badgeText, cx + cw - 52 - badgeW / 2, cy + 76);
+  ctx.fillText(badgeText, cx + cw - 48 - badgeW / 2, cy + 76);
 
-  // Main overlapping inner sheet
-  roundRect(ctx, cx, bodyY, cw, bodyH, 52);
+  // Seamless overlapping inner sheet (only top corners rounded, bottom clipped smoothly)
+  ctx.save();
+  ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(24,24,27,0.08)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = -6;
+  roundRect(ctx, cx, bodyY, cw, bodyH + R, R);
   ctx.fillStyle = cardBg;
   ctx.fill();
+  ctx.restore();
+
+  // Crisp 1px top highlight along inner sheet curve
+  roundRect(ctx, cx, bodyY, cw, bodyH + R, R);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = border;
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.9)';
   ctx.stroke();
 
-  // Hero Title inside inner sheet
+  // Eyebrow + Hero Title inside inner sheet
   ctx.textAlign = 'left';
-  let y = bodyY + 98;
+  let y = bodyY + 68;
+  ctx.fillStyle = muted;
+  ctx.font = `700 18px ${FONT}`;
+  ctx.fillText((payload.kind === 'note' ? 'REFLECTION & NOTE' : 'TASK CHECKLIST'), cx + 52, y);
+
+  y += 58;
   ctx.fillStyle = ink;
-  ctx.font = `700 54px ${FONT}`;
+  ctx.font = `800 54px ${FONT}`;
   const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
   for (const line of titleLines) {
     ctx.fillText(line, cx + 52, y);
     y += 66;
   }
 
-  // Checklist rows (or single-task detail row when no bullets)
+  // Checklist rows with subtle hairline dividers
   const rawBullets = payload.bullets ?? [];
   const bullets =
     rawBullets.length > 0
       ? rawBullets.slice(0, 7)
       : [`${/completed/i.test(payload.badge) ? '✓' : '○'} ${payload.title}`];
 
-  y += 18;
-  for (const raw of bullets) {
+  y += 14;
+  bullets.forEach((raw, idx) => {
     const isDone = raw.startsWith('✓') || raw.startsWith('[x]');
     const label = raw.replace(/^(✓|○|\[x\]|\[ \])\s*/i, '').trim();
+
+    if (idx > 0) {
+      ctx.strokeStyle = hairline;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 52, y - 44);
+      ctx.lineTo(cx + cw - 52, y - 44);
+      ctx.stroke();
+    }
 
     const circleX = cx + 70;
     const circleY = y - 10;
@@ -470,44 +506,62 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
     }
 
     ctx.fillStyle = isDone ? ink : sub;
-    ctx.font = `${isDone ? '500' : '400'} 29px ${FONT}`;
+    ctx.font = `${isDone ? '600' : '400'} 29px ${FONT}`;
     const textLine = wrapLines(ctx, label, cw - 168, 1)[0] ?? '';
     ctx.fillText(textLine, cx + 108, y);
-    y += 68;
-  }
+    y += 72;
+  });
 
-  // Compact metadata pills above footer (e.g., Category / Priority / Total / Done)
+  // Compact metadata pills above footer
   const stats = payload.stats?.slice(0, 3) ?? [];
-  const footY = bodyY + bodyH - 52;
+  const footY = cy + ch - 46;
   if (stats.length > 0) {
-    const pillY = footY - 82;
+    const pillY = footY - 88;
     let px = cx + 52;
     for (const st of stats) {
       const txt = `${st.label}: ${st.value}`;
-      ctx.font = `500 20px ${FONT}`;
-      const pw = ctx.measureText(txt).width + 32;
+      ctx.font = `600 20px ${FONT}`;
+      const pw = ctx.measureText(txt).width + 34;
       if (px + pw > cx + cw - 52) break;
-      roundRect(ctx, px, pillY, pw, 40, 20);
+      roundRect(ctx, px, pillY, pw, 42, 21);
       ctx.fillStyle = dark ? '#18181b' : '#f4f4f5';
       ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = border;
+      ctx.stroke();
       ctx.fillStyle = sub;
-      ctx.fillText(txt, px + 16, pillY + 26);
+      ctx.fillText(txt, px + 17, pillY + 27);
       px += pw + 12;
     }
   }
 
-  // Bottom footer
+  // Footer divider + brand mark
+  ctx.strokeStyle = hairline;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx + 52, footY - 36);
+  ctx.lineTo(cx + cw - 52, footY - 36);
+  ctx.stroke();
+
   ctx.fillStyle = muted;
   ctx.font = `500 20px ${FONT}`;
   ctx.fillText('the-mile-bice.vercel.app', cx + 52, footY);
-  drawMileMark(ctx, cx + cw - 86, footY - 26, 34, ink, dark ? '#09090b' : '#ffffff');
+  drawMileMark(ctx, cx + cw - 86, footY - 24, 34, ink, dark ? '#09090b' : '#ffffff');
+
+  ctx.restore(); // end outer silhouette clip
+
+  // Outer crisp 1px border
+  roundRect(ctx, cx, cy, cw, ch, R);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = border;
+  ctx.stroke();
 }
 
 export function renderShareCardCanvas(payload: ShareCardPayload, theme: ShareCardTheme = 'white'): HTMLCanvasElement {
   const isStreakCard = payload.kind === 'streak' || payload.kind === 'win';
   const bulletCount = Math.min(7, Math.max(1, payload.bullets?.length || 1));
   const W = 1080;
-  const H = isStreakCard ? 1320 : Math.max(760, Math.min(1220, 620 + bulletCount * 68));
+  const H = isStreakCard ? 1320 : Math.max(760, Math.min(1240, 600 + bulletCount * 72));
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
