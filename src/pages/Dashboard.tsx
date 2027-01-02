@@ -5,7 +5,8 @@ import { DesktopUtilities } from '@/components/Layout';
 import { WeekStrip } from '@/components/WeekStrip';
 import { Tabs } from '@/components/ui';
 import { fmtDate, today } from '@/lib/dates';
-import { agenda, isOpen, overdueTasks } from '@/lib/items';
+import { agenda, isOpen, missedRecurring, overdueTasks } from '@/lib/items';
+import { rollOver } from '@/lib/actions';
 import { useData, useUser } from '@/lib/store';
 import { ui } from '@/lib/ui';
 
@@ -22,7 +23,7 @@ export function Dashboard() {
   const todayAll = useMemo(() => agenda(data, selectedDay, selectedDay, { includeBlocks: false }), [data, selectedDay]);
   const todayPending = todayAll.filter((i) => isOpen(i.status));
   const todayDone = todayAll.filter((i) => i.status === 'completed');
-  const overdue = useMemo(() => overdueTasks(data, t), [data, t]);
+  const overdue = useMemo(() => [...overdueTasks(data, t), ...missedRecurring(data, 7, t)], [data, t]);
 
   return (
     <div className="space-y-4 max-w-3xl mx-auto">
@@ -109,7 +110,14 @@ export function Dashboard() {
           overdue.length === 0 ? (
             <p className="text-xs text-sub py-6 text-center">Zero overdue tasks.</p>
           ) : (
-            <div className="space-y-2">{overdue.map((item) => <AgendaRow key={item.key} item={item} showDate />)}</div>
+            <div className="space-y-2.5">
+              <div className="flex justify-end">
+                <button type="button" onClick={() => rollOver(overdue, t)} className="btn-secondary text-xs">
+                  Move all to today
+                </button>
+              </div>
+              <div className="space-y-2">{overdue.map((item) => <AgendaRow key={item.key} item={item} showDate />)}</div>
+            </div>
           )
         )}
       </section>

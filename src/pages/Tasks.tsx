@@ -222,9 +222,16 @@ export function Tasks() {
           </section>
 
           <section className="space-y-2.5">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Unfinished recurring (last 7 days)</h2>
-              <p className="text-xs text-sub">Missed recurring tasks are never automatically marked completed.</p>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Unfinished recurring ({missedRec.length})</h2>
+                <p className="text-xs text-sub">Missed recurring tasks from the last 7 days.</p>
+              </div>
+              {missedRec.length > 0 && (
+                <button type="button" onClick={() => rollOver(missedRec, t)} className="btn-secondary text-xs shrink-0">
+                  Move all to today
+                </button>
+              )}
             </div>
             {filter(missedRec).length === 0 ? (
               <EmptyState variant="tasks" title="No missed recurring tasks" hint="Missed recurring items from the past 7 days appear here." />
