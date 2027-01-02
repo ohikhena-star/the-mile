@@ -445,18 +445,17 @@ async function route(req: ApiRequest): Promise<ApiResponse> {
 
   if (parts[0] === 'demo') {
     if (parts[1] === 'load' && method === 'POST') {
-      const counts = await db.query<{ g: number; t: number; c: number; s: number; r: number }>(
+      const counts = await db.query<{ g: number; t: number; h: number; s: number }>(
         `select
-          (select count(*)::int from goals where user_id = $1) as g,
-          (select count(*)::int from tasks where user_id = $1) as t,
-          (select count(*)::int from calendar_events where user_id = $1) as c,
-          (select count(*)::int from savings_transactions where user_id = $1) as s,
-          (select count(*)::int from revenue_entries where user_id = $1) as r`,
+          (select count(*)::int from goals where user_id = $1 and is_demo = true) as g,
+          (select count(*)::int from tasks where user_id = $1 and is_demo = true) as t,
+          (select count(*)::int from habits where user_id = $1 and is_demo = true) as h,
+          (select count(*)::int from savings_transactions where user_id = $1 and is_demo = true) as s`,
         [uid],
       );
       const c = counts[0];
-      if (c && (c.g > 0 || c.t > 0 || c.c > 0 || c.s > 0 || c.r > 0)) {
-        throw new HttpError(400, 'Demo data can only be loaded when goals, tasks, calendar, and finance are empty.');
+      if (c && (c.g > 0 || c.t > 0 || c.h > 0 || c.s > 0)) {
+        throw new HttpError(400, 'Demo data is already loaded. Clear demo data first.');
       }
 
       const qRows = await db.query<{ id: string; quarter: number }>(

@@ -92,13 +92,6 @@ export function Settings() {
     data.habits.some((r) => r.is_demo) ||
     data.savings_transactions.some((r) => r.is_demo);
 
-  const isAccountEmpty =
-    data.goals.length === 0 &&
-    data.tasks.length === 0 &&
-    data.calendar_events.length === 0 &&
-    data.savings_transactions.length === 0 &&
-    data.revenue_entries.length === 0;
-
   const rem = settings?.reminders;
   const initials = (user?.name ?? 'U')
     .split(' ')
@@ -286,14 +279,14 @@ export function Settings() {
               value="Remove sample"
               onClick={() => setPanel('clear_demo')}
             />
-          ) : isAccountEmpty ? (
+          ) : (
             <SettingRow
               icon="solar:magic-stick-3-bold-duotone"
               label="Load demo data"
               value="Sample set"
               onClick={() => setPanel('load_demo')}
             />
-          ) : null}
+          )}
           <SettingRow
             icon="solar:download-minimalistic-bold-duotone"
             label="Export JSON backup"
