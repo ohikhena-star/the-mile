@@ -391,6 +391,56 @@ export function TaskEditorModal() {
             <TimeField value={form.end_time ?? ''} onChange={(v) => setForm({ ...form, end_time: v })} />
           </div>
         </div>
+        {!task.parent_id && (
+          <div className="pt-0.5">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isRec}
+                onChange={(e) => setIsRec(e.target.checked)}
+                className="rounded"
+              />
+              Repeat on a schedule
+            </label>
+            {isRec && (
+              <div className="mt-2.5 p-3 rounded-xl bg-canvas border border-line space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="label">Frequency</label>
+                    <Select
+                      value={freq}
+                      onChange={(v) => setFreq(v as Freq)}
+                      options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">End date (optional)</label>
+                    <DateField value={recEndDate} onChange={setRecEndDate} />
+                  </div>
+                </div>
+                {(freq === 'weekly' || freq === 'custom') && (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setWeekdays((w) => (w.includes(i) ? w.filter((x) => x !== i) : [...w, i]))}
+                          className={`px-2.5 py-1 rounded-full text-xs border ${weekdays.includes(i) ? 'bg-ink text-surface border-ink' : 'bg-surface text-sub border-line'}`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-sub">
+                      Starts on {fmtDate(alignToWeekdays(form.start_date || form.due_date || today(), weekdays), 'EEE, d MMM yyyy')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="label">Associated goal</label>
@@ -442,56 +492,6 @@ export function TaskEditorModal() {
           <label className="label">Notes</label>
           <textarea rows={3} className="field resize-none" value={form.notes ?? ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
-        {!task.parent_id && (
-          <div className="pt-1">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isRec}
-                onChange={(e) => setIsRec(e.target.checked)}
-                className="rounded"
-              />
-              Make this a recurring task
-            </label>
-            {isRec && (
-              <div className="mt-2.5 p-3 rounded-xl bg-canvas border border-line space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="label">Frequency</label>
-                    <Select
-                      value={freq}
-                      onChange={(v) => setFreq(v as Freq)}
-                      options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
-                    />
-                  </div>
-                  <div>
-                    <label className="label">End date (optional)</label>
-                    <DateField value={recEndDate} onChange={setRecEndDate} />
-                  </div>
-                </div>
-                {(freq === 'weekly' || freq === 'custom') && (
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap gap-1.5">
-                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setWeekdays((w) => (w.includes(i) ? w.filter((x) => x !== i) : [...w, i]))}
-                          className={`px-2.5 py-1 rounded-full text-xs border ${weekdays.includes(i) ? 'bg-ink text-surface border-ink' : 'bg-surface text-sub border-line'}`}
-                        >
-                          {d}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="text-[11px] text-sub">
-                      Starts on {fmtDate(alignToWeekdays(form.start_date || form.due_date || today(), weekdays), 'EEE, d MMM yyyy')}
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
         <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
           <button type="button" onClick={() => ui.closeTaskEditor()} className="btn-secondary">Cancel</button>
           <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save changes'}</button>
