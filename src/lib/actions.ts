@@ -8,8 +8,8 @@ import type { AgendaItem, BatchOp, Row, TaskStatus } from './types';
 /** Returns the occurrence row id (existing or new) and the upsert op that materialises it. */
 export function occurrenceUpsert(item: AgendaItem, patch: Partial<Row> = {}): { id: string; op: BatchOp } {
   const existing =
-    item.occ ??
-    appStore.get().data.task_occurrences.find((o) => o.recurring_id === item.rec!.id && o.occurrence_date === item.occurrenceDate);
+    appStore.get().data.task_occurrences.find((o) => o.recurring_id === item.rec!.id && o.occurrence_date === item.occurrenceDate) ??
+    item.occ;
   const id = existing?.id ?? uid();
   return {
     id,

@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { Modal } from './ui';
 import { NoteEditor, sanitizeNoteHtml } from './NoteEditor';
 import { Select } from './Select';
-import { useData } from '@/lib/store';
+import { appStore, useData } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 import { findItem } from '@/lib/items';
 import { saveReflection, setStatus } from '@/lib/actions';
@@ -78,7 +78,8 @@ export function ReflectionModal() {
       if (req?.completing && item && item.status !== 'completed') {
         await setStatus(item, 'completed');
       }
-      await saveReflection(item, {
+      const freshItem = item ? findItem(appStore.get().data, item.key) ?? item : null;
+      await saveReflection(freshItem, {
         kind,
         answers: {
           __font: font,
