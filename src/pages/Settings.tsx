@@ -5,6 +5,7 @@ import { Modal, PageHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { describeRule } from '@/lib/recurrence';
 import { saveName, saveSettings, signOut, toast, useData, useSettings, useUser, refresh } from '@/lib/store';
+import { playReminderChime, unlockReminderAudio } from '@/lib/notifications';
 import { toggleTheme, useTheme } from '@/lib/theme';
 import { ui } from '@/lib/ui';
 
@@ -497,23 +498,43 @@ export function Settings() {
             <div className="flex items-center justify-between px-3.5 py-2.5 text-xs">
               <span className="text-ink">Browser & OS push alerts</span>
               <div className="flex items-center gap-2">
+                {rem?.enabled && rem?.browser && typeof Notification !== 'undefined' && Notification.permission !== 'granted' && (
+                  <button
+                    type="button"
+                    onClick={() => toggleBrowser(true)}
+                    className="text-[11px] font-medium text-amber-600 hover:underline"
+                  >
+                    Allow on this device
+                  </button>
+                )}
                 {rem?.enabled && rem?.browser && (
                   <button
                     type="button"
                     onClick={async () => {
+                      unlockReminderAudio();
                       try {
+                        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                          await Notification.requestPermission();
+                        }
+                        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+                          toast('Allow notifications on this device first', { tone: 'error' });
+                          return;
+                        }
                         if ('serviceWorker' in navigator) {
                           const reg = await navigator.serviceWorker.ready;
                           await reg.showNotification('The Mile — Reminder test', {
                             body: 'OS notifications are active for your tasks and deadlines.',
                             icon: '/icon.svg',
+                            silent: false,
                           });
-                        } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                        } else {
                           new Notification('The Mile — Reminder test', {
                             body: 'OS notifications are active for your tasks and deadlines.',
                             icon: '/icon.svg',
+                            silent: false,
                           });
                         }
+                        playReminderChime();
                         toast('Test notification sent', { tone: 'success' });
                       } catch {
                         toast('Could not send notification — check browser permissions', { tone: 'error' });

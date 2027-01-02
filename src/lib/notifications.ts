@@ -3,6 +3,40 @@ import { agenda, isOpen } from './items';
 import { habitLogMap, habitScheduled } from './stats';
 import type { Data, Settings } from './types';
 
+let audioCtx: AudioContext | null = null;
+
+export function unlockReminderAudio() {
+  if (typeof window === 'undefined') return;
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => undefined);
+}
+
+export function playReminderChime() {
+  try {
+    unlockReminderAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const notes = [1046.5, 1318.5]; // C6 -> E6 gentle chime
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx!.createOscillator();
+      const gain = audioCtx!.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.36);
+      osc.connect(gain);
+      gain.connect(audioCtx!.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.38);
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
 export interface AppNotification {
   id: string;
   kind: 'task' | 'deadline' | 'habit' | 'grant' | 'clinic' | 'event' | 'review';

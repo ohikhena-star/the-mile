@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { Loader2, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
-import { computeNotifications } from '@/lib/notifications';
+import { computeNotifications, playReminderChime, unlockReminderAudio } from '@/lib/notifications';
 import { fmtDate, today } from '@/lib/dates';
 import { refresh, saveSettings, toast, useApp, useData, useSettings, useUser } from '@/lib/store';
 import { toggleTheme, useTheme } from '@/lib/theme';
@@ -196,22 +196,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!settings?.reminders?.browser || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    let fired = false;
     for (const n of notifications) {
       const key = `os27_notif_${n.id}`;
       if (sessionStorage.getItem(key)) continue;
       sessionStorage.setItem(key, '1');
+      fired = true;
       try {
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.ready
-            .then((reg) => reg.showNotification(n.title, { body: n.detail, icon: '/icon.svg', tag: n.id }))
-            .catch(() => new Notification(n.title, { body: n.detail, icon: '/icon.svg' }));
+            .then((reg) => reg.showNotification(n.title, { body: n.detail, icon: '/icon.svg', tag: n.id, silent: false }))
+            .catch(() => new Notification(n.title, { body: n.detail, icon: '/icon.svg', silent: false }));
         } else {
-          new Notification(n.title, { body: n.detail, icon: '/icon.svg' });
+          new Notification(n.title, { body: n.detail, icon: '/icon.svg', silent: false });
         }
       } catch {
         /* ignore */
       }
     }
+    if (fired) playReminderChime();
   }, [notifications, settings?.reminders?.browser]);
 
   function dismiss(id: string) {
@@ -225,11 +228,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
     settings?.reminders?.enabled !== false;
 
   async function enableDeviceReminders() {
+    unlockReminderAudio();
     try {
       const perm = await Notification.requestPermission();
       if (perm === 'granted') {
         await saveSettings({ reminders: { ...settings.reminders, enabled: true, browser: true } });
-        toast('Reminders enabled on this device', { tone: 'success' });
+        playReminderChime();
+        toast('Reminders & sound enabled on this device', { tone: 'success' });
       } else {
         toast('Notifications blocked in browser settings', { tone: 'error' });
       }
