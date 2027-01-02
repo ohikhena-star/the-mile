@@ -107,6 +107,24 @@
   animation: badge-shine 2.4s ease-in-out infinite;
 }
 
+@keyframes stamp-entrance {
+  0% { transform: perspective(900px) translateY(28px) rotateX(12deg) scale(0.88); opacity: 0; }
+  60% { transform: perspective(900px) translateY(-4px) rotateX(-2deg) scale(1.02); opacity: 1; }
+  100% { transform: perspective(900px) translateY(0) rotateX(0deg) scale(1); opacity: 1; }
+}
+.stamp-entrance {
+  animation: stamp-entrance 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes emblem-spin-settle {
+  0% { transform: perspective(600px) rotateY(-180deg) scale(0.55); opacity: 0; }
+  65% { transform: perspective(600px) rotateY(14deg) scale(1.06); opacity: 1; }
+  100% { transform: perspective(600px) rotateY(0deg) scale(1); opacity: 1; }
+}
+.emblem-spin-settle {
+  animation: emblem-spin-settle 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
 @keyframes glow-pulse {
   0%, 100% { transform: scale(0.95); opacity: 0.55; }
   50% { transform: scale(1.12); opacity: 0.9; }
