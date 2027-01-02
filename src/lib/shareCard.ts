@@ -104,50 +104,71 @@ function drawFlameIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, si
   ctx.restore();
 }
 
-function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
-  const backdrop = dark ? '#09090b' : '#f1f1f3';
-  const cardBg = dark ? '#111114' : '#ffffff';
+function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: number, payload: ShareCardPayload, dark: boolean) {
+  const backdrop = dark ? '#09090b' : '#f4f4f5';
+  const cardBg = dark ? '#18181b' : '#ffffff';
   const cardBorder = dark ? '#27272a' : 'rgba(24,24,27,0.08)';
   const ink = dark ? '#fafafa' : '#18181b';
   const sub = dark ? '#a1a1aa' : '#71717a';
-  const mutedBg = dark ? '#18181b' : '#f4f4f5';
+  const mutedBg = dark ? '#27272a' : '#f4f4f5';
+
+  const cx = 56;
+  const cy = 116;
+  const cw = W - 112;
+  const R = 60;
+
+  // Pre-measure title & subtitle to compute exact compact height
+  ctx.font = `800 54px ${FONT}`;
+  const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
+  let subLines: string[] = [];
+  if (payload.subtitle) {
+    ctx.font = `500 28px ${FONT}`;
+    subLines = wrapLines(ctx, payload.subtitle, cw - 112, 2);
+  }
+  const hasWeek = (payload.weekDays?.length ?? 0) > 0;
+  const hasStats = !hasWeek && (payload.stats?.length ?? 0) > 0;
+
+  const eyebrowY = cy + 122;
+  const titleStartY = eyebrowY + 58;
+  const medY = titleStartY + titleLines.length * 64 + 14;
+  const medSize = 186;
+  const subStartY = medY + medSize + 48;
+  const pillY = subStartY + (subLines.length > 0 ? subLines.length * 38 + 12 : 0);
+  const dividerY = pillY + 46;
+  const stripY = dividerY + 44;
+  const stripEndY = hasWeek ? stripY + 116 : hasStats ? stripY + 128 : stripY;
+  const footY = stripEndY + 34;
+  const ch = footY + 38 - cy;
+  const H = cy + ch + 44;
+
+  ctx.canvas.height = H;
 
   // Outer canvas backdrop
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, W, H);
 
-  const cx = 104;
-  const cy = 152;
-  const cw = W - 208;
-  const ch = H - 248;
-  const notchY = cy + ch * 0.5;
-  const notchR = 34;
+  const notchY = cy + ch * 0.54;
+  const notchR = 28;
 
   // Soft outer shadow
   ctx.save();
   ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(24, 24, 27, 0.12)';
-  ctx.shadowBlur = 54;
-  ctx.shadowOffsetY = 24;
-  roundRect(ctx, cx, cy, cw, ch, 64);
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 20;
+  roundRect(ctx, cx, cy, cw, ch, R);
   ctx.fillStyle = cardBg;
   ctx.fill();
   ctx.restore();
 
-  // Card border
-  roundRect(ctx, cx, cy, cw, ch, 64);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = cardBorder;
-  ctx.stroke();
-
-  // Clip inner decorative orbit lines to card bounds
+  // Clip inner orbit lines & side notches to the card silhouette (matches overflow-hidden)
   ctx.save();
-  roundRect(ctx, cx, cy, cw, ch, 64);
+  roundRect(ctx, cx, cy, cw, ch, R);
   ctx.clip();
 
   // Inner geometric orbit lines
   const orbitX = W / 2;
-  const orbitY = cy + 360;
-  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.055)' : 'rgba(24,24,27,0.055)';
+  const orbitY = medY + medSize / 2;
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(orbitX, orbitY, 290, 0, Math.PI * 2);
@@ -161,14 +182,13 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
   ctx.restore();
 
   ctx.beginPath();
-  ctx.moveTo(orbitX, cy + 40);
-  ctx.lineTo(orbitX, cy + 680);
-  ctx.moveTo(cx + 56, orbitY);
-  ctx.lineTo(cx + cw - 56, orbitY);
+  ctx.moveTo(orbitX, cy + 30);
+  ctx.lineTo(orbitX, dividerY - 12);
+  ctx.moveTo(cx + 48, orbitY);
+  ctx.lineTo(cx + cw - 48, orbitY);
   ctx.stroke();
-  ctx.restore();
 
-  // Side ticket notches (carved semicircles)
+  // Side ticket notches (clipped inside card, matching CelebrationCard)
   for (const nx of [cx, cx + cw]) {
     ctx.beginPath();
     ctx.arc(nx, notchY, notchR, 0, Math.PI * 2);
@@ -178,9 +198,16 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
     ctx.strokeStyle = cardBorder;
     ctx.stroke();
   }
+  ctx.restore();
+
+  // Card border
+  roundRect(ctx, cx, cy, cw, ch, R);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = cardBorder;
+  ctx.stroke();
 
   // Top overlapping circular seal
-  const sealR = 72;
+  const sealR = 68;
   const sealX = W / 2;
   const sealY = cy;
 
@@ -212,28 +239,23 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
 
   ctx.fillStyle = dark ? '#09090b' : '#ffffff';
   ctx.font = `800 34px ${FONT}`;
-  ctx.fillText(sealMain, sealX, sealY + 28);
+  ctx.fillText(sealMain, sealX, sealY + 26);
 
   // Header label & Title
-  let y = cy + 126;
   ctx.fillStyle = sub;
   ctx.font = `600 20px ${FONT}`;
-  ctx.fillText(`THE MILE  ·  ${payload.badge.toUpperCase()}`, W / 2, y);
+  ctx.fillText(`THE MILE  ·  ${payload.badge.toUpperCase()}`, W / 2, eyebrowY);
 
-  y += 62;
+  let y = titleStartY;
   ctx.fillStyle = ink;
   ctx.font = `800 54px ${FONT}`;
-  const titleLines = wrapLines(ctx, payload.title, cw - 120, 2);
   for (const line of titleLines) {
     ctx.fillText(line, W / 2, y);
     y += 64;
   }
 
   // Centerpiece Mile Medallion
-  y += 18;
-  const medSize = 180;
   const medX = (W - medSize) / 2;
-  const medY = y;
 
   ctx.save();
   ctx.shadowColor = dark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.18)';
@@ -269,18 +291,13 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
   // Draw Mile mark inside medallion
   drawMileMark(ctx, medX + 26, medY + 26, medSize - 52, 'transparent', dark ? '#09090b' : '#ffffff');
 
-  y = medY + medSize + 52;
-
   // Subtitle
-  if (payload.subtitle) {
-    ctx.fillStyle = sub;
-    ctx.font = `500 28px ${FONT}`;
-    const subLines = wrapLines(ctx, payload.subtitle, cw - 128, 2);
-    for (const line of subLines) {
-      ctx.fillText(line, W / 2, y);
-      y += 38;
-    }
-    y += 10;
+  y = subStartY;
+  for (const line of subLines) {
+    ctx.fillStyle = ink;
+    ctx.font = `600 28px ${FONT}`;
+    ctx.fillText(line, W / 2, y);
+    y += 38;
   }
 
   // Amber highlight pill (date / streak / kind)
@@ -290,12 +307,11 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
     : new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   ctx.font = `600 22px ${FONT}`;
   const pillW = Math.min(cw - 120, ctx.measureText(pillText).width + 56);
-  roundRect(ctx, (W - pillW) / 2, y - 28, pillW, 46, 23);
+  roundRect(ctx, (W - pillW) / 2, pillY - 28, pillW, 46, 23);
   ctx.fillStyle = dark ? 'rgba(251, 191, 36, 0.16)' : 'rgba(245, 158, 11, 0.14)';
   ctx.fill();
   ctx.fillStyle = dark ? '#fbbf24' : '#b45309';
-  ctx.fillText(pillText, W / 2, y + 3);
-  y += 46;
+  ctx.fillText(pillText, W / 2, pillY + 3);
 
   // Dashed divider
   ctx.save();
@@ -303,18 +319,18 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
   ctx.strokeStyle = cardBorder;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(cx + 56, y);
-  ctx.lineTo(cx + cw - 56, y);
+  ctx.moveTo(cx + 48, dividerY);
+  ctx.lineTo(cx + cw - 48, dividerY);
   ctx.stroke();
   ctx.restore();
-  y += 42;
 
   // 7-day week strip (matching CelebrationCard) or fallback stats strip
+  y = stripY;
   const weekDays = payload.weekDays?.slice(0, 7) ?? [];
   if (weekDays.length > 0) {
-    const stripW = cw - 88;
+    const stripW = cw - 72;
     const colW = stripW / weekDays.length;
-    const startX = cx + 44;
+    const startX = cx + 36;
     weekDays.forEach((d, idx) => {
       const colX = startX + idx * colW + colW / 2;
       ctx.textAlign = 'center';
@@ -322,7 +338,7 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
       ctx.font = `${d.isToday ? '700' : '500'} 22px ${FONT}`;
       ctx.fillText(d.label, colX, y + 6);
 
-      const iconY = y + 64;
+      const iconY = y + 62;
       if (d.done) {
         ctx.beginPath();
         ctx.arc(colX, iconY, 30, 0, Math.PI * 2);
@@ -343,77 +359,34 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
         ctx.fillText(String(d.dayNum), colX, iconY + 9);
       }
     });
-    y += 126;
   } else {
     const stats = payload.stats?.slice(0, 3) ?? [];
     if (stats.length > 0) {
       const gap = 18;
-      const totalW = cw - 112;
+      const totalW = cw - 96;
       const boxW = (totalW - gap * (stats.length - 1)) / stats.length;
       stats.forEach((st, idx) => {
-        const bx = cx + 56 + idx * (boxW + gap);
-        roundRect(ctx, bx, y, boxW, 112, 24);
+        const bx = cx + 48 + idx * (boxW + gap);
+        roundRect(ctx, bx, y, boxW, 108, 24);
         ctx.fillStyle = mutedBg;
         ctx.fill();
 
         ctx.textAlign = 'center';
         ctx.fillStyle = sub;
         ctx.font = `600 18px ${FONT}`;
-        ctx.fillText(st.label.toUpperCase(), bx + boxW / 2, y + 38);
+        ctx.fillText(st.label.toUpperCase(), bx + boxW / 2, y + 36);
         ctx.fillStyle = ink;
         ctx.font = `800 38px ${FONT}`;
-        ctx.fillText(st.value, bx + boxW / 2, y + 86);
+        ctx.fillText(st.value, bx + boxW / 2, y + 82);
       });
-      y += 140;
-    }
-  }
-
-  // Checklist / note bullets (left-aligned inside centered block)
-  const bullets = payload.bullets?.slice(0, 4) ?? [];
-  if (bullets.length > 0) {
-    ctx.textAlign = 'left';
-    for (const raw of bullets) {
-      if (y > cy + ch - 95) break;
-      const isDone = raw.startsWith('✓') || raw.startsWith('[x]');
-      const label = raw.replace(/^(✓|○|\[x\]|\[ \])\s*/i, '').trim();
-
-      const circleX = cx + 76;
-      const circleY = y - 9;
-      const r = 15;
-
-      ctx.beginPath();
-      ctx.arc(circleX, circleY, r, 0, Math.PI * 2);
-      if (isDone) {
-        ctx.fillStyle = ink;
-        ctx.fill();
-        ctx.strokeStyle = dark ? '#09090b' : '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(circleX - 6, circleY + 1);
-        ctx.lineTo(circleX - 1, circleY + 5);
-        ctx.lineTo(circleX + 7, circleY - 5);
-        ctx.stroke();
-      } else {
-        ctx.strokeStyle = dark ? '#52525b' : '#d4d4d8';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = isDone ? ink : sub;
-      ctx.font = `${isDone ? '600' : '400'} 26px Inter, system-ui, -apple-system, sans-serif`;
-      const textLine = wrapLines(ctx, label, cw - 170, 1)[0] ?? '';
-      ctx.fillText(textLine, cx + 110, y);
-      y += 52;
     }
   }
 
   // Footer
   ctx.textAlign = 'center';
   ctx.fillStyle = dark ? '#52525b' : '#a1a1aa';
-  ctx.font = '500 20px Inter, system-ui, -apple-system, sans-serif';
-  ctx.fillText('the-mile-bice.vercel.app', W / 2, cy + ch - 42);
+  ctx.font = `500 20px ${FONT}`;
+  ctx.fillText('the-mile-bice.vercel.app', W / 2, footY);
 }
 
 function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload: ShareCardPayload, dark: boolean): number {
