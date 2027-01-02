@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Trash2 } from 'lucide-react';
+import { Calendar, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Target, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
 import { ShareCardModal } from './ShareCardModal';
 import { Select } from './Select';
 import { DateField, TimeField } from './DateTimePickers';
-import { getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
+import { catMeta, getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
 import { suggestSubtasks } from '@/lib/goalPlan';
 import type { ShareCardPayload } from '@/lib/shareCard';
@@ -537,13 +537,27 @@ export function ItemDetailModal() {
   return (
     <Modal open={!!key} onClose={() => ui.closeItem()} title={item.title} subtitle={item.kind === 'occurrence' ? `Recurring · ${describeRule(item.rec!)}` : 'Task'} wide>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <CategoryPill category={item.category} />
-          <Badge>{label(PRIORITIES, item.priority)} priority</Badge>
-          {item.date && <Badge><Calendar className="w-3 h-3" /> {fmtDate(item.date, 'EEE, d MMM yyyy')}</Badge>}
-          {item.startTime && <Badge>{fmtTime(item.startTime)}{item.endTime ? ` – ${fmtTime(item.endTime)}` : ''}</Badge>}
-          {goal && <Badge tone="dark">{goal.title}</Badge>}
-          {project && <Badge>{project.name}</Badge>}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CategoryPill category={item.category} />
+            <span className="text-xs text-sub font-medium">{label(PRIORITIES, item.priority)} priority</span>
+            {goal && goal.title.trim().toLowerCase() !== catMeta(item.category).label.toLowerCase() && (
+              <Badge tone="dark">
+                <Target className="w-3 h-3" /> {goal.title}
+              </Badge>
+            )}
+            {project && <Badge>{project.name}</Badge>}
+          </div>
+          {(item.date || item.startTime) && (
+            <div className="flex items-center gap-1.5 text-xs text-sub">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {item.date ? fmtDate(item.date, 'EEE, d MMM yyyy') : ''}
+                {item.date && item.startTime ? ' · ' : ''}
+                {item.startTime ? `${fmtTime(item.startTime)}${item.endTime ? ` – ${fmtTime(item.endTime)}` : ''}` : ''}
+              </span>
+            </div>
+          )}
         </div>
 
         {(item.task?.description || item.rec?.description) && (
