@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Target, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Calendar, Check, ChevronDown, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Target, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, Modal, PriorityFlag } from './ui';
 import { ShareCardModal } from './ShareCardModal';
 import { Select } from './Select';
@@ -665,6 +665,8 @@ export function ItemDetailModal() {
   const [subTitle, setSubTitle] = useState('');
   const [addingSub, setAddingSub] = useState(false);
   const [breaking, setBreaking] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
 
   useEffect(() => {
@@ -673,7 +675,22 @@ export function ItemDetailModal() {
     setMoving(false);
     setStatusBusy(false);
     setAddingSub(false);
+    setActionsOpen(false);
   }, [key]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (actionsRef.current && !actionsRef.current.contains(e.target as Node)) setActionsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setActionsOpen(false);
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [actionsOpen]);
 
   if (!key || !item) return null;
 
@@ -940,89 +957,110 @@ export function ItemDetailModal() {
         </div>
 
         {/* Footer actions */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-line/60">
-          <div className="flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto">
-            {item.kind === 'task' ? (
-              <>
-                <button type="button" onClick={() => { ui.closeItem(); ui.openTaskEditor(item.task!); }} className="btn-secondary text-xs">
-                  <Edit3 className="w-3.5 h-3.5" /> Edit
-                </button>
+        <div className="flex items-center justify-between gap-2 pt-3 border-t border-line/60">
+          <div ref={actionsRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setActionsOpen((o) => !o)}
+              className="btn-secondary text-xs"
+              aria-expanded={actionsOpen}
+            >
+              Actions <ChevronDown className={`w-3.5 h-3.5 transition-transform ${actionsOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {actionsOpen && (
+              <div className="absolute left-0 bottom-11 z-40 w-44 rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5">
+                {item.kind === 'task' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      ui.closeItem();
+                      ui.openTaskEditor(item.task!);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-ink hover:bg-muted transition text-left"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" /> Edit
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      ui.closeItem();
+                      ui.openRecurringEditor(item.rec!);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-ink hover:bg-muted transition text-left"
+                  >
+                    <Repeat className="w-3.5 h-3.5" /> Edit rule
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() =>
-                    ui.askConfirm({
-                      title: 'Delete task?',
-                      message: `Are you sure you want to delete "${item.title}"?`,
-                      onConfirm: async () => {
-                        await db.remove('tasks', item.task!.id);
-                        ui.closeItem();
-                        toast('Task deleted');
-                      },
-                    })
-                  }
-                  className="btn-ghost text-xs text-rose-600"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setSharePayload({
+                      kind: 'task',
+                      badge: item.status === 'completed' ? 'Task completed' : 'Task',
+                      title: item.title,
+                      subtitle: item.date ? `Scheduled: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : 'Unscheduled',
+                      stats: [
+                        { label: 'Category', value: item.category },
+                        { label: 'Priority', value: label(PRIORITIES, item.priority) },
+                        ...(subs.length > 0
+                          ? [{ label: 'Subtasks', value: `${subs.filter((s) => s.status === 'completed').length}/${subs.length}` }]
+                          : []),
+                      ],
+                      bullets: subs.map((s) => `${s.status === 'completed' ? '✓' : '○'} ${s.title}`),
+                      textFallback: `${item.title}${item.date ? ` · Due ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}${subs.length ? `\nSubtasks:\n${subs.map((s) => `- [${s.status === 'completed' ? 'x' : ' '}] ${s.title}`).join('\n')}` : ''}`,
+                    });
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-ink hover:bg-muted transition text-left"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Delete
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={() => { ui.closeItem(); ui.openRecurringEditor(item.rec!); }} className="btn-secondary text-xs">
-                  <Repeat className="w-3.5 h-3.5" /> Edit rule
+                  <Share2 className="w-3.5 h-3.5" /> Share
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    const dayLabel = item.date ? fmtDate(item.date, 'EEE, d MMM') : 'this day';
-                    ui.askConfirm({
-                      title: 'Delete recurring task?',
-                      message: `Delete "${item.title}" for ${dayLabel} only, or delete the entire recurring series?`,
-                      altLabel: 'This day only',
-                      onAlt: async () => {
-                        await commit([occurrenceUpsert(item, { status: 'cancelled' }).op]);
-                        ui.closeItem();
-                        toast('Removed for this day');
-                      },
-                      confirmLabel: 'Delete all',
-                      onConfirm: async () => {
-                        await db.remove('recurring_tasks', item.rec!.id);
-                        ui.closeItem();
-                        toast('Recurring rule deleted');
-                      },
-                    });
+                    setActionsOpen(false);
+                    if (item.kind === 'task') {
+                      ui.askConfirm({
+                        title: 'Delete task?',
+                        message: `Are you sure you want to delete "${item.title}"?`,
+                        onConfirm: async () => {
+                          await db.remove('tasks', item.task!.id);
+                          ui.closeItem();
+                          toast('Task deleted');
+                        },
+                      });
+                    } else {
+                      const dayLabel = item.date ? fmtDate(item.date, 'EEE, d MMM') : 'this day';
+                      ui.askConfirm({
+                        title: 'Delete recurring task?',
+                        message: `Delete "${item.title}" for ${dayLabel} only, or delete the entire recurring series?`,
+                        altLabel: 'This day only',
+                        onAlt: async () => {
+                          await commit([occurrenceUpsert(item, { status: 'cancelled' }).op]);
+                          ui.closeItem();
+                          toast('Removed for this day');
+                        },
+                        confirmLabel: 'Delete all',
+                        onConfirm: async () => {
+                          await db.remove('recurring_tasks', item.rec!.id);
+                          ui.closeItem();
+                          toast('Recurring rule deleted');
+                        },
+                      });
+                    }
                   }}
-                  className="btn-ghost text-xs text-rose-600"
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-rose-600 hover:bg-muted transition text-left"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Delete
                 </button>
-              </>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() =>
-                setSharePayload({
-                  kind: 'task',
-                  badge: item.status === 'completed' ? 'Task completed' : 'Task',
-                  title: item.title,
-                  subtitle: item.date ? `Scheduled: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : 'Unscheduled',
-                  stats: [
-                    { label: 'Category', value: item.category },
-                    { label: 'Priority', value: label(PRIORITIES, item.priority) },
-                    ...(subs.length > 0
-                      ? [{ label: 'Subtasks', value: `${subs.filter((s) => s.status === 'completed').length}/${subs.length}` }]
-                      : []),
-                  ],
-                  bullets: subs.map((s) => `${s.status === 'completed' ? '✓' : '○'} ${s.title}`),
-                  textFallback: `${item.title}${item.date ? ` · Due ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}${subs.length ? `\nSubtasks:\n${subs.map((s) => `- [${s.status === 'completed' ? 'x' : ' '}] ${s.title}`).join('\n')}` : ''}`,
-                })
-              }
-              className="btn-ghost text-xs"
-            >
-              <Share2 className="w-3.5 h-3.5" /> Share
-            </button>
           </div>
           {item.status !== 'completed' && (
-            <button type="button" onClick={() => ui.openReflection(item.key, { completing: true })} className="btn-primary w-full sm:w-auto justify-center text-xs">
+            <button type="button" onClick={() => ui.openReflection(item.key, { completing: true })} className="btn-primary flex-1 sm:flex-initial justify-center text-xs">
               <Check className="w-3.5 h-3.5" /> Complete & reflect
             </button>
           )}
