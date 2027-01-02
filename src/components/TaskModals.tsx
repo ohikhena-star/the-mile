@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Target, Trash2 } from 'lucide-react';
-import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
+import { Calendar, Check, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Target, Trash2 } from 'lucide-react';
+import { Badge, CategoryPill, CheckCircle, Modal, PriorityFlag } from './ui';
 import { ShareCardModal } from './ShareCardModal';
 import { Select } from './Select';
 import { DateField, TimeField } from './DateTimePickers';
@@ -9,7 +9,7 @@ import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
 import { suggestSubtasks } from '@/lib/goalPlan';
 import type { ShareCardPayload } from '@/lib/shareCard';
 import { findItem, subtasksOf } from '@/lib/items';
-import { duplicateTask, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
+import { reflectionsFor, reschedule, setStatus } from '@/lib/actions';
 import { REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
 import { describeRule, FREQ_LABEL, type Freq } from '@/lib/recurrence';
 import { api } from '@/lib/api';
@@ -540,7 +540,7 @@ export function ItemDetailModal() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <CategoryPill category={item.category} />
-            <span className="text-xs text-sub font-medium">{label(PRIORITIES, item.priority)} priority</span>
+            <PriorityFlag priority={item.priority} showLabel />
             {goal && goal.title.trim().toLowerCase() !== catMeta(item.category).label.toLowerCase() && (
               <Badge tone="dark">
                 <Target className="w-3 h-3" /> {goal.title}
@@ -738,9 +738,6 @@ export function ItemDetailModal() {
               <>
                 <button type="button" onClick={() => { ui.closeItem(); ui.openTaskEditor(item.task!); }} className="btn-secondary text-xs">
                   <Edit3 className="w-3.5 h-3.5" /> Edit
-                </button>
-                <button type="button" onClick={() => duplicateTask(item.task!)} className="btn-secondary text-xs">
-                  <Copy className="w-3.5 h-3.5" /> Duplicate
                 </button>
                 <button
                   type="button"

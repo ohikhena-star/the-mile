@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { ArrowLeftRight, BookOpen, Check, Edit3, Loader2, Plus, Sparkles, Target, Trash2, X } from 'lucide-react';
-import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, ProgressBar, Tabs } from '@/components/ui';
+import { Badge, CategoryPill, CheckCircle, EmptyState, Modal, PageHeader, PriorityFlag, ProgressBar, Tabs } from '@/components/ui';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { BOOK_STATUSES, CATEGORIES, CATEGORY_SWATCHES, GOAL_STATUSES, PRIORITIES, PROGRESS_MODES, catMeta, getGoalCategories, label, type CategoryDef } from '@/lib/constants';
@@ -484,7 +484,7 @@ export function Goals() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <CategoryPill category={detailGoal.category} />
-              <Badge>{label(PRIORITIES, detailGoal.priority)} priority</Badge>
+              <PriorityFlag priority={detailGoal.priority} showLabel />
               <Badge>{fmtDate(detailGoal.start_date, 'd MMM')} – {fmtDate(detailGoal.target_date, 'd MMM yyyy')}</Badge>
             </div>
             {detailGoal.description && <p className="text-sm text-sub">{detailGoal.description}</p>}

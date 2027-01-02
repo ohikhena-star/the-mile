@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { Check, X } from 'lucide-react';
+import { Check, Flag, X } from 'lucide-react';
 import { DesktopUtilities } from './Layout';
 import { catMeta } from '@/lib/constants';
 import { useToasts } from '@/lib/store';
@@ -83,6 +83,30 @@ export function CategoryPill({ category, small }: { category?: string | null; sm
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: c.color }} />
       {c.label}
+    </span>
+  );
+}
+
+export function PriorityFlag({ priority, showLabel = false }: { priority?: string | null; showLabel?: boolean }) {
+  const p = (priority ?? 'medium').toLowerCase();
+  const cfg =
+    p === 'high'
+      ? { label: 'High', cls: 'text-rose-500 bg-rose-500/12', fill: 'currentColor' }
+      : p === 'low'
+        ? { label: 'Low', cls: 'text-sky-500 bg-sky-500/12', fill: 'none' }
+        : { label: 'Medium', cls: 'text-amber-500 bg-amber-500/12', fill: 'currentColor' };
+
+  if (!showLabel) {
+    return (
+      <span className={`inline-flex items-center justify-center p-0.5 ${cfg.cls.split(' ')[0]}`} title={`${cfg.label} priority`}>
+        <Flag className="w-3.5 h-3.5" fill={cfg.fill} />
+      </span>
+    );
+  }
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0 ${cfg.cls}`} title={`${cfg.label} priority`}>
+      <Flag className="w-3 h-3" fill={cfg.fill} />
+      {cfg.label}
     </span>
   );
 }

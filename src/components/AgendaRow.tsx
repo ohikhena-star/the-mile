@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@iconify/react';
 import { Edit3, MoreVertical, Share2, Trash2 } from 'lucide-react';
-import { CheckCircle } from './ui';
+import { CheckCircle, PriorityFlag } from './ui';
 import { catMeta } from '@/lib/constants';
 import { fmtDate, fmtTime } from '@/lib/dates';
 import { isOpen } from '@/lib/items';
@@ -109,11 +109,9 @@ export function AgendaRow({
         </div>
       </div>
 
-      {/* Priority dot + 3-dot action menu */}
+      {/* Priority flag + 3-dot action menu */}
       <div className="flex items-center gap-1 shrink-0">
-        {item.priority === 'high' && isOpen(item.status) && (
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" title="High priority" />
-        )}
+        {isOpen(item.status) && <PriorityFlag priority={item.priority} />}
         <button
           ref={btnRef}
           type="button"
