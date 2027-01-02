@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Flame, Share2 } from 'lucide-react';
+import { Copy, Flame, Share2, X } from 'lucide-react';
 import { ShareCardModal } from './ShareCardModal';
 import { addDaysStr, fmtDate, rangeDays, today, weekStart } from '@/lib/dates';
 import type { ShareCardPayload } from '@/lib/shareCard';
-import { useData } from '@/lib/store';
+import { toast, useData } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 
 const CONFETTI = [
@@ -104,6 +104,14 @@ export function CelebrationCard() {
 
         {/* Collectible Notched Card Body */}
         <div className="relative rounded-[28px] bg-surface border border-line shadow-float overflow-hidden px-4 pt-10 pb-4 space-y-4">
+          <button
+            type="button"
+            onClick={() => ui.closeCelebration()}
+            className="absolute top-3 right-3 z-30 p-1.5 rounded-full text-sub hover:text-ink hover:bg-muted transition"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
           {/* Side Ticket Notches */}
           <span className="pointer-events-none absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-canvas/90 border border-line" />
           <span className="pointer-events-none absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-canvas/90 border border-line" />
@@ -204,7 +212,7 @@ export function CelebrationCard() {
               onClick={() =>
                 setSharePayload({
                   kind: 'win',
-                  badge: 'Daily win',
+                  badge: 'Milestone',
                   title: `${c.doneCount} ${c.doneCount === 1 ? 'Task' : 'Tasks'} Done!`,
                   subtitle: c.title,
                   stats: [
@@ -212,19 +220,24 @@ export function CelebrationCard() {
                     { label: 'Streak', value: `${streak}d` },
                     { label: 'This week', value: `${weekDays.filter((d) => d.done).length}/7` },
                   ],
+                  weekDays,
                   textFallback: `Completed "${c.title}" — ${c.doneCount} ${c.doneCount === 1 ? 'task' : 'tasks'} done (${streak}-day streak on The Mile).`,
                 })
               }
-              className="h-10 px-4 rounded-full bg-muted text-ink text-xs font-semibold hover:bg-line/70 transition inline-flex items-center gap-1.5 shrink-0"
+              className="flex-1 h-10 rounded-full bg-ink text-surface text-xs font-semibold hover:opacity-90 transition inline-flex items-center justify-center gap-1.5"
             >
               <Share2 className="w-3.5 h-3.5" /> Share
             </button>
             <button
               type="button"
-              onClick={() => ui.closeCelebration()}
-              className="flex-1 h-10 rounded-full bg-ink text-surface text-xs sm:text-sm font-semibold hover:opacity-90 transition"
+              onClick={async () => {
+                const url = typeof window !== 'undefined' ? window.location.origin : 'https://the-mile-bice.vercel.app';
+                await navigator.clipboard?.writeText(url).catch(() => undefined);
+                toast('Link copied', { tone: 'success' });
+              }}
+              className="flex-1 h-10 rounded-full bg-muted text-ink text-xs font-semibold hover:bg-line/70 transition inline-flex items-center justify-center gap-1.5"
             >
-              Claim
+              <Copy className="w-3.5 h-3.5" /> Copy link
             </button>
           </div>
         </div>

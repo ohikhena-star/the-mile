@@ -2,6 +2,13 @@ import { toast } from './store';
 
 export type ShareCardTheme = 'white' | 'black';
 
+export interface ShareCardWeekDay {
+  label: string;
+  dayNum: number;
+  done: boolean;
+  isToday?: boolean;
+}
+
 export interface ShareCardPayload {
   kind: 'streak' | 'win' | 'task' | 'note';
   badge: string;
@@ -9,6 +16,7 @@ export interface ShareCardPayload {
   subtitle?: string;
   stats?: { label: string; value: string }[];
   bullets?: string[];
+  weekDays?: ShareCardWeekDay[];
   textFallback: string;
 }
 
@@ -73,6 +81,28 @@ function drawMileMark(ctx: CanvasRenderingContext2D, x: number, y: number, size:
 }
 
 const FONT = '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif';
+
+function drawFlameIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) {
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(cx - 12 * s, cy - 12 * s);
+  ctx.scale(s, s);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.1;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(8.5, 14.5);
+  ctx.bezierCurveTo(8.5, 12.2, 10, 10.5, 11.5, 9);
+  ctx.bezierCurveTo(12.2, 8.3, 12.8, 7.2, 13, 6);
+  ctx.bezierCurveTo(15.6, 7.8, 17.5, 10.6, 17.5, 13.8);
+  ctx.bezierCurveTo(17.5, 17.3, 15, 20, 12, 20);
+  ctx.bezierCurveTo(9, 20, 6.5, 17.5, 6.5, 14.2);
+  ctx.bezierCurveTo(6.5, 12.5, 7.2, 11, 8, 9.8);
+  ctx.bezierCurveTo(8.1, 11.4, 8.5, 13, 8.5, 14.5);
+  ctx.stroke();
+  ctx.restore();
+}
 
 function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
   const backdrop = dark ? '#09090b' : '#f1f1f3';
@@ -279,27 +309,63 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
   ctx.restore();
   y += 42;
 
-  // Stats strip
-  const stats = payload.stats?.slice(0, 3) ?? [];
-  if (stats.length > 0) {
-    const gap = 18;
-    const totalW = cw - 112;
-    const boxW = (totalW - gap * (stats.length - 1)) / stats.length;
-    stats.forEach((st, idx) => {
-      const bx = cx + 56 + idx * (boxW + gap);
-      roundRect(ctx, bx, y, boxW, 112, 24);
-      ctx.fillStyle = mutedBg;
-      ctx.fill();
-
+  // 7-day week strip (matching CelebrationCard) or fallback stats strip
+  const weekDays = payload.weekDays?.slice(0, 7) ?? [];
+  if (weekDays.length > 0) {
+    const stripW = cw - 88;
+    const colW = stripW / weekDays.length;
+    const startX = cx + 44;
+    weekDays.forEach((d, idx) => {
+      const colX = startX + idx * colW + colW / 2;
       ctx.textAlign = 'center';
-      ctx.fillStyle = sub;
-      ctx.font = `600 18px ${FONT}`;
-      ctx.fillText(st.label.toUpperCase(), bx + boxW / 2, y + 38);
-      ctx.fillStyle = ink;
-      ctx.font = `800 38px ${FONT}`;
-      ctx.fillText(st.value, bx + boxW / 2, y + 86);
+      ctx.fillStyle = d.isToday ? ink : sub;
+      ctx.font = `${d.isToday ? '700' : '500'} 22px ${FONT}`;
+      ctx.fillText(d.label, colX, y + 6);
+
+      const iconY = y + 64;
+      if (d.done) {
+        ctx.beginPath();
+        ctx.arc(colX, iconY, 30, 0, Math.PI * 2);
+        ctx.fillStyle = d.isToday
+          ? (dark ? 'rgba(251, 191, 36, 0.20)' : 'rgba(245, 158, 11, 0.16)')
+          : mutedBg;
+        ctx.fill();
+        drawFlameIcon(
+          ctx,
+          colX,
+          iconY,
+          30,
+          d.isToday ? (dark ? '#fbbf24' : '#d97706') : sub,
+        );
+      } else {
+        ctx.fillStyle = ink;
+        ctx.font = `700 26px ${FONT}`;
+        ctx.fillText(String(d.dayNum), colX, iconY + 9);
+      }
     });
-    y += 140;
+    y += 126;
+  } else {
+    const stats = payload.stats?.slice(0, 3) ?? [];
+    if (stats.length > 0) {
+      const gap = 18;
+      const totalW = cw - 112;
+      const boxW = (totalW - gap * (stats.length - 1)) / stats.length;
+      stats.forEach((st, idx) => {
+        const bx = cx + 56 + idx * (boxW + gap);
+        roundRect(ctx, bx, y, boxW, 112, 24);
+        ctx.fillStyle = mutedBg;
+        ctx.fill();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = sub;
+        ctx.font = `600 18px ${FONT}`;
+        ctx.fillText(st.label.toUpperCase(), bx + boxW / 2, y + 38);
+        ctx.fillStyle = ink;
+        ctx.font = `800 38px ${FONT}`;
+        ctx.fillText(st.value, bx + boxW / 2, y + 86);
+      });
+      y += 140;
+    }
   }
 
   // Checklist / note bullets (left-aligned inside centered block)

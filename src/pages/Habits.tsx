@@ -229,20 +229,29 @@ export function Habits() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const ws = weekStart(t);
+                    const habitLogs = habitLogMap(data, activeHabit.id);
+                    const weekDays = rangeDays(ws, addDaysStr(ws, 6)).map((d) => ({
+                      label: fmtDate(d, 'EEE'),
+                      dayNum: Number(d.slice(8, 10)),
+                      done: d <= t && habitLogs.has(d),
+                      isToday: d === t,
+                    }));
                     setSharePayload({
                       kind: 'streak',
                       badge: 'Habit streak',
                       title: `${activeHabit.icon || '🔥'} ${activeHabit.name}`,
                       subtitle: `${MONTHS[monthCursor - 1]} consistency: ${mStat.pct}% (${mStat.done}/${mStat.scheduled})`,
                       stats: [
-                        { label: 'Current', value: `${streaks.current}d` },
+                        { label: 'Streak', value: `${streaks.current}d` },
                         { label: 'Best', value: `${streaks.best}d` },
                         { label: 'Check-ins', value: `${streaks.total}` },
                       ],
+                      weekDays,
                       textFallback: `${activeHabit.icon || '🔥'} ${activeHabit.name} — ${streaks.current}-day streak (Best: ${streaks.best}d, Total: ${streaks.total}) on The Mile.`,
-                    })
-                  }
+                    });
+                  }}
                   className="btn-secondary text-xs shrink-0"
                   title="Share streak"
                 >
