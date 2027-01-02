@@ -11,9 +11,8 @@ import {
 } from '@/lib/shareCard';
 
 const THEMES: { id: ShareCardTheme; label: string }[] = [
-  { id: 'ticket', label: 'Ticket' },
-  { id: 'glow', label: 'Warm Glow' },
-  { id: 'dark', label: 'Minimal' },
+  { id: 'white', label: 'White' },
+  { id: 'black', label: 'Black' },
 ];
 
 export function ShareCardModal({
@@ -23,7 +22,7 @@ export function ShareCardModal({
   payload: ShareCardPayload | null;
   onClose: () => void;
 }) {
-  const [theme, setTheme] = useState<ShareCardTheme>('ticket');
+  const [theme, setTheme] = useState<ShareCardTheme>('white');
   const [previewUrl, setPreviewUrl] = useState<string>('');
 
   useEffect(() => {
@@ -36,17 +35,16 @@ export function ShareCardModal({
   }, [payload, theme]);
 
   return (
-    <Modal open={!!payload} onClose={onClose} title="Share card" subtitle="Pick a card style and export as PNG, JPG, or PDF">
+    <Modal open={!!payload} onClose={onClose} title="Share card" subtitle="Choose White or Black and export as PNG, JPG, or PDF">
       {payload && (
         <div className="space-y-4">
-          {/* Style Switcher */}
           <div className="flex items-center justify-center gap-1.5">
             {THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTheme(t.id)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                className={`px-4 py-1.5 rounded-full text-xs font-medium transition ${
                   theme === t.id ? 'bg-ink text-surface' : 'bg-muted text-sub hover:text-ink'
                 }`}
               >
@@ -56,7 +54,7 @@ export function ShareCardModal({
           </div>
 
           {previewUrl && (
-            <div className="rounded-2xl overflow-hidden border border-line bg-[#09090b] max-w-[290px] mx-auto shadow-card">
+            <div className="rounded-2xl overflow-hidden border border-line max-w-[300px] mx-auto shadow-card">
               <img src={previewUrl} alt={payload.title} className="w-full h-auto block" />
             </div>
           )}
