@@ -72,6 +72,8 @@ function drawMileMark(ctx: CanvasRenderingContext2D, x: number, y: number, size:
   ctx.restore();
 }
 
+const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
 function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
   const backdrop = dark ? '#09090b' : '#f1f1f3';
   const cardBg = dark ? '#111114' : '#ffffff';
@@ -174,27 +176,27 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
       : payload.stats?.[0]?.value || '★';
 
   ctx.fillStyle = dark ? '#52525b' : '#a1a1aa';
-  ctx.font = '700 18px Inter, system-ui, -apple-system, sans-serif';
+  ctx.font = `700 17px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText(sealLabel, sealX, sealY - 12);
 
   ctx.fillStyle = dark ? '#09090b' : '#ffffff';
-  ctx.font = '800 34px Inter, system-ui, -apple-system, sans-serif';
+  ctx.font = `800 34px ${FONT}`;
   ctx.fillText(sealMain, sealX, sealY + 28);
 
   // Header label & Title
-  let y = cy + 128;
+  let y = cy + 126;
   ctx.fillStyle = sub;
-  ctx.font = '700 22px Inter, system-ui, -apple-system, sans-serif';
+  ctx.font = `600 20px ${FONT}`;
   ctx.fillText(`THE MILE  ·  ${payload.badge.toUpperCase()}`, W / 2, y);
 
   y += 62;
   ctx.fillStyle = ink;
-  ctx.font = '800 50px Inter, system-ui, -apple-system, sans-serif';
+  ctx.font = `800 54px ${FONT}`;
   const titleLines = wrapLines(ctx, payload.title, cw - 120, 2);
   for (const line of titleLines) {
     ctx.fillText(line, W / 2, y);
-    y += 62;
+    y += 64;
   }
 
   // Centerpiece Mile Medallion
@@ -241,14 +243,14 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
 
   // Subtitle
   if (payload.subtitle) {
-    ctx.fillStyle = ink;
-    ctx.font = '600 30px Inter, system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = sub;
+    ctx.font = `500 28px ${FONT}`;
     const subLines = wrapLines(ctx, payload.subtitle, cw - 128, 2);
     for (const line of subLines) {
       ctx.fillText(line, W / 2, y);
-      y += 40;
+      y += 38;
     }
-    y += 8;
+    y += 10;
   }
 
   // Amber highlight pill (date / streak / kind)
@@ -256,7 +258,7 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
   const pillText = streakStat
     ? `🔥 ${streakStat.value} streak  ·  ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
     : new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  ctx.font = '600 22px Inter, system-ui, -apple-system, sans-serif';
+  ctx.font = `600 22px ${FONT}`;
   const pillW = Math.min(cw - 120, ctx.measureText(pillText).width + 56);
   roundRect(ctx, (W - pillW) / 2, y - 28, pillW, 46, 23);
   ctx.fillStyle = dark ? 'rgba(251, 191, 36, 0.16)' : 'rgba(245, 158, 11, 0.14)';
@@ -291,10 +293,10 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
 
       ctx.textAlign = 'center';
       ctx.fillStyle = sub;
-      ctx.font = '600 20px Inter, system-ui, -apple-system, sans-serif';
-      ctx.fillText(st.label, bx + boxW / 2, y + 40);
+      ctx.font = `600 18px ${FONT}`;
+      ctx.fillText(st.label.toUpperCase(), bx + boxW / 2, y + 38);
       ctx.fillStyle = ink;
-      ctx.font = '800 34px Inter, system-ui, -apple-system, sans-serif';
+      ctx.font = `800 38px ${FONT}`;
       ctx.fillText(st.value, bx + boxW / 2, y + 86);
     });
     y += 140;
@@ -349,30 +351,36 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
 }
 
 function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: number, payload: ShareCardPayload, dark: boolean) {
-  // Outer canvas backdrop
-  ctx.fillStyle = dark ? '#09090b' : '#f1f1f3';
+  const backdrop = dark ? '#09090b' : '#f1f1f3';
+  const cardBg = dark ? '#111114' : '#ffffff';
+  const ink = dark ? '#fafafa' : '#18181b';
+  const sub = dark ? '#a1a1aa' : '#71717a';
+  const muted = dark ? '#52525b' : '#a1a1aa';
+  const border = dark ? '#27272a' : 'rgba(24,24,27,0.07)';
+
+  ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, W, H);
 
-  const cx = 84;
-  const cy = 96;
-  const cw = W - 168;
-  const ch = H - 192;
-  const headerH = 216;
-  const bodyY = cy + 172;
-  const bodyH = ch - 172;
+  const cx = 88;
+  const cy = 88;
+  const cw = W - 176;
+  const ch = H - 176;
+  const headerH = 186;
+  const bodyY = cy + 136;
+  const bodyH = ch - 136;
 
-  // Soft outer shadow
+  // Outer card shadow
   ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(24, 24, 27, 0.10)';
-  ctx.shadowBlur = 48;
-  ctx.shadowOffsetY = 20;
-  roundRect(ctx, cx, cy, cw, ch, 56);
+  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.6)' : 'rgba(24, 24, 27, 0.11)';
+  ctx.shadowBlur = 52;
+  ctx.shadowOffsetY = 22;
+  roundRect(ctx, cx, cy, cw, ch, 52);
   ctx.fillStyle = dark ? '#18181b' : '#e4e4e7';
   ctx.fill();
   ctx.restore();
 
-  // Top folder header band with subtle sheen
-  roundRect(ctx, cx, cy, cw, headerH, 56);
+  // Top folder header band (clean, minimal like Reminders card)
+  roundRect(ctx, cx, cy, cw, headerH, 52);
   const grad = ctx.createLinearGradient(cx, cy, cx + cw, cy + headerH);
   if (dark) {
     grad.addColorStop(0, '#27272a');
@@ -384,84 +392,67 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Top-left header text ("the mile" + subtitle)
-  drawMileMark(ctx, cx + 52, cy + 46, 52, dark ? '#fafafa' : '#18181b', dark ? '#09090b' : '#ffffff');
-  ctx.fillStyle = dark ? '#fafafa' : '#18181b';
-  ctx.font = '600 30px Inter, system-ui, -apple-system, sans-serif';
-  ctx.fillText('the mile', cx + 120, cy + 72);
+  // Top-left brand & subtitle
+  ctx.textAlign = 'left';
+  ctx.fillStyle = ink;
+  ctx.font = `600 28px ${FONT}`;
+  ctx.fillText('The Mile', cx + 52, cy + 62);
 
   ctx.fillStyle = dark ? '#a1a1aa' : '#52525b';
-  ctx.font = '500 22px Inter, system-ui, -apple-system, sans-serif';
+  ctx.font = `500 22px ${FONT}`;
   const topSub = payload.subtitle || '2027 Personal OS';
-  ctx.fillText(wrapLines(ctx, topSub, cw - 360, 1)[0] ?? '', cx + 120, cy + 104);
+  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 52, cy + 96);
 
-  // Top-right pill badge ("Done" / "Task" / "Note")
-  ctx.font = '600 24px Inter, system-ui, -apple-system, sans-serif';
+  // Top-right frosted pill
+  ctx.font = `600 22px ${FONT}`;
   const badgeText = payload.badge;
-  const badgeW = Math.max(112, ctx.measureText(badgeText).width + 48);
-  roundRect(ctx, cx + cw - 52 - badgeW, cy + 48, badgeW, 52, 26);
-  ctx.fillStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.10)';
+  const badgeW = Math.max(108, ctx.measureText(badgeText).width + 44);
+  roundRect(ctx, cx + cw - 52 - badgeW, cy + 44, badgeW, 48, 24);
+  ctx.fillStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(24,24,27,0.09)';
   ctx.fill();
-  ctx.fillStyle = dark ? '#fafafa' : '#18181b';
-  const bw = ctx.measureText(badgeText).width;
-  ctx.fillText(badgeText, cx + cw - 52 - badgeW + (badgeW - bw) / 2, cy + 82);
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.fillText(badgeText, cx + cw - 52 - badgeW / 2, cy + 76);
 
-  // Main overlapping inner card (rounded top & bottom)
-  roundRect(ctx, cx, bodyY, cw, bodyH, 56);
-  ctx.fillStyle = dark ? '#111114' : '#ffffff';
+  // Main overlapping inner sheet
+  roundRect(ctx, cx, bodyY, cw, bodyH, 52);
+  ctx.fillStyle = cardBg;
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = dark ? '#27272a' : 'rgba(24,24,27,0.06)';
+  ctx.strokeStyle = border;
   ctx.stroke();
 
-  // Main Bold Heading inside inner card
-  let y = bodyY + 106;
-  ctx.fillStyle = dark ? '#fafafa' : '#18181b';
-  ctx.font = '700 56px Inter, system-ui, -apple-system, sans-serif';
-  const titleLines = wrapLines(ctx, payload.title, cw - 112, 2);
+  // Hero Title inside inner sheet
+  ctx.textAlign = 'left';
+  let y = bodyY + 98;
+  ctx.fillStyle = ink;
+  ctx.font = `700 54px ${FONT}`;
+  const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
   for (const line of titleLines) {
-    ctx.fillText(line, cx + 56, y);
-    y += 70;
+    ctx.fillText(line, cx + 52, y);
+    y += 66;
   }
 
-  // Stats pills (when present)
-  const stats = payload.stats?.slice(0, 3) ?? [];
-  if (stats.length > 0) {
-    y += 16;
-    const gap = 18;
-    const totalW = cw - 112;
-    const boxW = (totalW - gap * (stats.length - 1)) / stats.length;
-    stats.forEach((st, idx) => {
-      const bx = cx + 56 + idx * (boxW + gap);
-      roundRect(ctx, bx, y, boxW, 128, 24);
-      ctx.fillStyle = dark ? '#18181b' : '#f4f4f5';
-      ctx.fill();
-      ctx.fillStyle = dark ? '#a1a1aa' : '#71717a';
-      ctx.font = '500 22px Inter, system-ui, -apple-system, sans-serif';
-      ctx.fillText(st.label, bx + 24, y + 46);
-      ctx.fillStyle = dark ? '#fafafa' : '#18181b';
-      ctx.font = '700 38px Inter, system-ui, -apple-system, sans-serif';
-      ctx.fillText(st.value, bx + 24, y + 98);
-    });
-    y += 162;
-  } else {
-    y += 20;
-  }
+  // Checklist rows (or single-task detail row when no bullets)
+  const rawBullets = payload.bullets ?? [];
+  const bullets =
+    rawBullets.length > 0
+      ? rawBullets.slice(0, 7)
+      : [`${/completed/i.test(payload.badge) ? '✓' : '○'} ${payload.title}`];
 
-  // Checklist rows
-  const bullets = payload.bullets?.slice(0, 6) ?? [];
+  y += 18;
   for (const raw of bullets) {
     const isDone = raw.startsWith('✓') || raw.startsWith('[x]');
     const label = raw.replace(/^(✓|○|\[x\]|\[ \])\s*/i, '').trim();
 
-    const circleX = cx + 74;
+    const circleX = cx + 70;
     const circleY = y - 10;
-    const r = 18;
+    const r = 17;
 
     ctx.beginPath();
     ctx.arc(circleX, circleY, r, 0, Math.PI * 2);
     if (isDone) {
-      ctx.fillStyle = dark ? '#fafafa' : '#18181b';
+      ctx.fillStyle = ink;
       ctx.fill();
       ctx.strokeStyle = dark ? '#09090b' : '#ffffff';
       ctx.lineWidth = 3.5;
@@ -478,26 +469,45 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, H: numb
       ctx.stroke();
     }
 
-    ctx.fillStyle = isDone
-      ? (dark ? '#fafafa' : '#18181b')
-      : (dark ? '#a1a1aa' : '#71717a');
-    ctx.font = `${isDone ? '500' : '400'} 30px Inter, system-ui, -apple-system, sans-serif`;
-    const textLine = wrapLines(ctx, label, cw - 170, 1)[0] ?? '';
-    ctx.fillText(textLine, cx + 114, y);
-    y += 66;
+    ctx.fillStyle = isDone ? ink : sub;
+    ctx.font = `${isDone ? '500' : '400'} 29px ${FONT}`;
+    const textLine = wrapLines(ctx, label, cw - 168, 1)[0] ?? '';
+    ctx.fillText(textLine, cx + 108, y);
+    y += 68;
   }
 
-  // Bottom footer inside inner card
+  // Compact metadata pills above footer (e.g., Category / Priority / Total / Done)
+  const stats = payload.stats?.slice(0, 3) ?? [];
   const footY = bodyY + bodyH - 52;
-  ctx.fillStyle = dark ? '#52525b' : '#a1a1aa';
-  ctx.font = '500 22px Inter, system-ui, -apple-system, sans-serif';
-  ctx.fillText('the-mile-bice.vercel.app', cx + 56, footY);
+  if (stats.length > 0) {
+    const pillY = footY - 82;
+    let px = cx + 52;
+    for (const st of stats) {
+      const txt = `${st.label}: ${st.value}`;
+      ctx.font = `500 20px ${FONT}`;
+      const pw = ctx.measureText(txt).width + 32;
+      if (px + pw > cx + cw - 52) break;
+      roundRect(ctx, px, pillY, pw, 40, 20);
+      ctx.fillStyle = dark ? '#18181b' : '#f4f4f5';
+      ctx.fill();
+      ctx.fillStyle = sub;
+      ctx.fillText(txt, px + 16, pillY + 26);
+      px += pw + 12;
+    }
+  }
+
+  // Bottom footer
+  ctx.fillStyle = muted;
+  ctx.font = `500 20px ${FONT}`;
+  ctx.fillText('the-mile-bice.vercel.app', cx + 52, footY);
+  drawMileMark(ctx, cx + cw - 86, footY - 26, 34, ink, dark ? '#09090b' : '#ffffff');
 }
 
 export function renderShareCardCanvas(payload: ShareCardPayload, theme: ShareCardTheme = 'white'): HTMLCanvasElement {
   const isStreakCard = payload.kind === 'streak' || payload.kind === 'win';
+  const bulletCount = Math.min(7, Math.max(1, payload.bullets?.length || 1));
   const W = 1080;
-  const H = isStreakCard ? 1320 : 1240;
+  const H = isStreakCard ? 1320 : Math.max(760, Math.min(1220, 620 + bulletCount * 68));
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
