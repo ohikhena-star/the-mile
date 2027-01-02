@@ -401,7 +401,21 @@ export function Goals() {
                             />
                             <span className={`text-sm truncate ${o.done ? 'line-through text-sub' : 'text-ink'}`}>{o.title}</span>
                           </div>
-                          <button type="button" onClick={() => db.remove('monthly_objectives', o.id)} className="text-faint hover:text-rose-600 text-sm px-1">×</button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              ui.askConfirm({
+                                title: 'Delete monthly objective?',
+                                message: `Are you sure you want to delete "${o.title}"?`,
+                                onConfirm: async () => {
+                                  await db.remove('monthly_objectives', o.id);
+                                },
+                              })
+                            }
+                            className="text-faint hover:text-rose-600 text-sm px-1"
+                          >
+                            ×
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -439,7 +453,22 @@ export function Goals() {
                     )}
                     <div className="flex items-center justify-end gap-2">
                       <button type="button" onClick={() => setEditBook(b)} className="btn-ghost text-xs">Edit</button>
-                      <button type="button" onClick={() => db.remove('books', b.id)} className="btn-ghost text-xs text-rose-600">Delete</button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          ui.askConfirm({
+                            title: 'Delete book?',
+                            message: `Are you sure you want to delete "${b.title}"?`,
+                            onConfirm: async () => {
+                              await db.remove('books', b.id);
+                              toast('Book removed');
+                            },
+                          })
+                        }
+                        className="btn-ghost text-xs text-rose-600"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
                 );
@@ -487,7 +516,21 @@ export function Goals() {
                       <CheckCircle size="sm" checked={!!m.done} category={detailGoal.category} onClick={() => db.update('goal_milestones', m.id, { done: !m.done })} />
                       <span className={`text-xs truncate ${m.done ? 'line-through text-sub' : 'text-ink'}`}>{m.title}</span>
                     </div>
-                    <button type="button" onClick={() => db.remove('goal_milestones', m.id)} className="text-faint hover:text-rose-600 text-xs">×</button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        ui.askConfirm({
+                          title: 'Delete milestone?',
+                          message: `Are you sure you want to delete "${m.title}"?`,
+                          onConfirm: async () => {
+                            await db.remove('goal_milestones', m.id);
+                          },
+                        })
+                      }
+                      className="text-faint hover:text-rose-600 text-xs"
+                    >
+                      ×
+                    </button>
                   </div>
                 ))}
               </div>
@@ -597,7 +640,21 @@ export function Goals() {
                   Archive
                 </button>
                 {!detailGoal.is_main && (
-                  <button type="button" onClick={async () => { await db.remove('goals', detailGoal.id); setSelectedGoal(null); }} className="btn-ghost text-xs text-rose-600">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      ui.askConfirm({
+                        title: 'Delete goal?',
+                        message: `Are you sure you want to delete "${detailGoal.title}" and its milestones?`,
+                        onConfirm: async () => {
+                          await db.remove('goals', detailGoal.id);
+                          setSelectedGoal(null);
+                          toast('Goal deleted');
+                        },
+                      })
+                    }
+                    className="btn-ghost text-xs text-rose-600"
+                  >
                     <Trash2 className="w-3.5 h-3.5" /> Delete
                   </button>
                 )}

@@ -100,14 +100,28 @@ export function AgendaRow({
         </button>
         <button
           type="button"
-          onClick={async (e) => {
+          onClick={(e) => {
             e.stopPropagation();
             if (item.kind === 'task' && item.task) {
-              await db.remove('tasks', item.task.id);
-              toast('Task deleted');
+              const id = item.task.id;
+              ui.askConfirm({
+                title: 'Delete task?',
+                message: `Are you sure you want to delete "${item.title}"?`,
+                onConfirm: async () => {
+                  await db.remove('tasks', id);
+                  toast('Task deleted');
+                },
+              });
             } else if (item.rec) {
-              await db.remove('recurring_tasks', item.rec.id);
-              toast('Recurring task deleted');
+              const id = item.rec.id;
+              ui.askConfirm({
+                title: 'Delete recurring task?',
+                message: `Are you sure you want to delete "${item.title}" and all future occurrences?`,
+                onConfirm: async () => {
+                  await db.remove('recurring_tasks', id);
+                  toast('Recurring task deleted');
+                },
+              });
             }
           }}
           className="p-1.5 rounded-full text-faint hover:text-rose-500 hover:bg-muted transition md:opacity-0 md:group-hover:opacity-100"

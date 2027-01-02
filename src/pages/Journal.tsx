@@ -469,7 +469,16 @@ export function Journal() {
                       )}
                       <button
                         type="button"
-                        onClick={() => db.remove('reflections', r.id)}
+                        onClick={() =>
+                          ui.askConfirm({
+                            title: 'Delete reflection?',
+                            message: `Are you sure you want to delete "${r.title || 'this reflection'}"?`,
+                            onConfirm: async () => {
+                              await db.remove('reflections', r.id);
+                              toast('Reflection deleted');
+                            },
+                          })
+                        }
                         className="text-faint hover:text-rose-600 p-1 rounded-full"
                         aria-label="Delete reflection"
                       >
@@ -518,7 +527,14 @@ export function Journal() {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      db.remove('journal_entries', entry.id);
+                      ui.askConfirm({
+                        title: 'Delete note?',
+                        message: `Are you sure you want to delete "${entry.title || meta.label}"?`,
+                        onConfirm: async () => {
+                          await db.remove('journal_entries', entry.id);
+                          toast('Note deleted');
+                        },
+                      });
                     }}
                     className="text-faint hover:text-rose-600 p-1 rounded-full"
                     aria-label="Delete note"

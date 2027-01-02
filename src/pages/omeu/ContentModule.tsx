@@ -5,6 +5,7 @@ import { Select } from '@/components/Select';
 import { CONTENT_FORMATS, CONTENT_STATUSES, PLATFORMS, label } from '@/lib/constants';
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
 import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
+import { ui } from '@/lib/ui';
 import type { Row } from '@/lib/types';
 
 export function ContentModule() {
@@ -213,7 +214,21 @@ export function ContentModule() {
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-line/60">
               {editor.id ? (
-                <button type="button" onClick={async () => { await db.remove('content_items', editor.id!); setEditor(null); }} className="btn-ghost text-xs text-rose-600">
+                <button
+                  type="button"
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete content item?',
+                      message: `Are you sure you want to delete "${editor.title || 'this item'}"?`,
+                      onConfirm: async () => {
+                        await db.remove('content_items', editor.id!);
+                        setEditor(null);
+                        toast('Content deleted');
+                      },
+                    })
+                  }
+                  className="btn-ghost text-xs text-rose-600"
+                >
                   <Trash2 className="w-3.5 h-3.5" /> Delete
                 </button>
               ) : <span />}

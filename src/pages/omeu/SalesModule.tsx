@@ -7,6 +7,7 @@ import { COMPANY_STAGES, LEAD_SOURCES, OUTREACH_TYPES, PIPELINE, label, naira } 
 import { addDaysStr, fmtDate, today, weekStart } from '@/lib/dates';
 import { outreachTotals, pct, revenueTotal } from '@/lib/stats';
 import { db, saveSettings, toast, useData, useSettings } from '@/lib/store';
+import { ui } from '@/lib/ui';
 import type { Row } from '@/lib/types';
 
 export function SalesModule() {
@@ -174,7 +175,16 @@ export function SalesModule() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => db.remove('outreach_activities', o.id)}
+                    onClick={() =>
+                      ui.askConfirm({
+                        title: 'Delete activity?',
+                        message: 'Are you sure you want to delete this logged outreach activity?',
+                        onConfirm: async () => {
+                          await db.remove('outreach_activities', o.id);
+                          toast('Activity deleted');
+                        },
+                      })
+                    }
                     className="text-faint hover:text-rose-600 shrink-0"
                     aria-label="Delete activity"
                   >
@@ -259,7 +269,23 @@ export function SalesModule() {
             <div><label className="label">Notes</label><textarea rows={2} className="field resize-none" value={leadModal.notes ?? ''} onChange={(e) => setLeadModal({ ...leadModal, notes: e.target.value })} /></div>
             <div className="flex items-center justify-between pt-2 border-t border-line/60">
               {leadModal.id ? (
-                <button type="button" onClick={async () => { await db.remove('leads', leadModal.id!); setLeadModal(null); }} className="btn-ghost text-xs text-rose-600"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete lead?',
+                      message: `Are you sure you want to delete "${leadModal.name || 'this lead'}"?`,
+                      onConfirm: async () => {
+                        await db.remove('leads', leadModal.id!);
+                        setLeadModal(null);
+                        toast('Lead deleted');
+                      },
+                    })
+                  }
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
               ) : <span />}
               <div className="flex gap-2">
                 <button type="button" onClick={() => setLeadModal(null)} className="btn-secondary">Cancel</button>

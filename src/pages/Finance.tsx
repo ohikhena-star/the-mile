@@ -320,7 +320,20 @@ export function Finance() {
                       <span className={`font-semibold ${tx.type === 'deposit' ? 'text-emerald-700' : 'text-rose-700'}`}>
                         {tx.type === 'deposit' ? '+' : '−'}{naira(tx.amount)}
                       </span>
-                      <button type="button" onClick={() => db.remove('savings_transactions', tx.id)} className="text-faint hover:text-rose-600">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          ui.askConfirm({
+                            title: 'Delete transaction?',
+                            message: `Are you sure you want to delete this ${tx.type === 'deposit' ? 'income' : 'expense'} entry (${naira(tx.amount)})?`,
+                            onConfirm: async () => {
+                              await db.remove('savings_transactions', tx.id);
+                              toast('Transaction deleted');
+                            },
+                          })
+                        }
+                        className="text-faint hover:text-rose-600"
+                      >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -427,11 +440,17 @@ export function Finance() {
               {editGoal.id && !['car', 'gold'].includes(editGoal.kind ?? '') ? (
                 <button
                   type="button"
-                  onClick={async () => {
-                    await db.remove('financial_goals', editGoal.id!);
-                    setEditGoal(null);
-                    toast('Goal removed');
-                  }}
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete financial goal?',
+                      message: `Are you sure you want to delete "${editGoal.name}"?`,
+                      onConfirm: async () => {
+                        await db.remove('financial_goals', editGoal.id!);
+                        setEditGoal(null);
+                        toast('Goal removed');
+                      },
+                    })
+                  }
                   className="btn-ghost text-xs text-rose-600"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Delete

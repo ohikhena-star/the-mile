@@ -256,7 +256,16 @@ export function Habits() {
                 />
                 <button
                   type="button"
-                  onClick={() => { db.remove('habits', activeHabit.id); toast('Habit removed'); }}
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete habit?',
+                      message: `Are you sure you want to delete "${activeHabit.name}" and its streak history?`,
+                      onConfirm: async () => {
+                        await db.remove('habits', activeHabit.id);
+                        toast('Habit removed');
+                      },
+                    })
+                  }
                   className="btn-ghost text-xs text-rose-600"
                   title="Delete habit"
                 >

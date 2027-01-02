@@ -635,7 +635,21 @@ export function ItemDetailModal() {
                       />
                       <span className={`text-xs truncate ${done ? 'line-through text-sub' : 'text-ink'}`}>{st.title}</span>
                     </div>
-                    <button type="button" onClick={() => db.remove('tasks', st.id)} className="text-faint hover:text-rose-600 text-xs">×</button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        ui.askConfirm({
+                          title: 'Delete subtask?',
+                          message: `Are you sure you want to remove "${st.title}"?`,
+                          onConfirm: async () => {
+                            await db.remove('tasks', st.id);
+                          },
+                        })
+                      }
+                      className="text-faint hover:text-rose-600 text-xs"
+                    >
+                      ×
+                    </button>
                   </div>
                 );
               })}
@@ -718,11 +732,17 @@ export function ItemDetailModal() {
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await db.remove('tasks', item.task!.id);
-                    ui.closeItem();
-                    toast('Task deleted');
-                  }}
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete task?',
+                      message: `Are you sure you want to delete "${item.title}"?`,
+                      onConfirm: async () => {
+                        await db.remove('tasks', item.task!.id);
+                        ui.closeItem();
+                        toast('Task deleted');
+                      },
+                    })
+                  }
                   className="btn-ghost text-xs text-rose-600"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Delete
@@ -735,11 +755,17 @@ export function ItemDetailModal() {
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await db.remove('recurring_tasks', item.rec!.id);
-                    ui.closeItem();
-                    toast('Recurring rule deleted');
-                  }}
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete recurring rule?',
+                      message: `Are you sure you want to delete "${item.title}"?`,
+                      onConfirm: async () => {
+                        await db.remove('recurring_tasks', item.rec!.id);
+                        ui.closeItem();
+                        toast('Recurring rule deleted');
+                      },
+                    })
+                  }
                   className="btn-ghost text-xs text-rose-600"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Delete

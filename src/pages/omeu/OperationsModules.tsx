@@ -100,7 +100,25 @@ export function GrantsModule() {
             <div><label className="label">Eligibility & requirements</label><textarea rows={2} className="field resize-none" value={modal.requirements ?? ''} onChange={(e) => setModal({ ...modal, requirements: e.target.value })} /></div>
             <div><label className="label">Result & notes</label><textarea rows={2} className="field resize-none" value={modal.notes ?? ''} onChange={(e) => setModal({ ...modal, notes: e.target.value })} /></div>
             <div className="flex items-center justify-between pt-2 border-t border-line/60">
-              {modal.id ? <button type="button" onClick={async () => { await db.remove('grants', modal.id!); setModal(null); }} className="btn-ghost text-xs text-rose-600"><Trash2 className="w-3.5 h-3.5" /> Delete</button> : <span />}
+              {modal.id ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete grant?',
+                      message: `Are you sure you want to delete "${modal.name || 'this grant'}"?`,
+                      onConfirm: async () => {
+                        await db.remove('grants', modal.id!);
+                        setModal(null);
+                        toast('Grant deleted');
+                      },
+                    })
+                  }
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              ) : <span />}
               <div className="flex gap-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary">Cancel</button><button type="submit" className="btn-primary">Save</button></div>
             </div>
           </form>
@@ -272,11 +290,17 @@ export function ClinicsModule() {
             <div className="flex justify-start pt-2 border-t border-line/60">
               <button
                 type="button"
-                onClick={async () => {
-                  await db.remove('product_clinics', active.id);
-                  setSelected(null);
-                  toast('Event removed');
-                }}
+                onClick={() =>
+                  ui.askConfirm({
+                    title: 'Delete event?',
+                    message: `Are you sure you want to delete "${active.title}"?`,
+                    onConfirm: async () => {
+                      await db.remove('product_clinics', active.id);
+                      setSelected(null);
+                      toast('Event removed');
+                    },
+                  })
+                }
                 className="btn-ghost text-xs text-rose-600"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Delete event
@@ -355,7 +379,25 @@ export function NetworkingModule() {
             <div><label className="label">Contacts met</label><textarea rows={2} className="field resize-none" value={modal.contacts ?? ''} onChange={(e) => setModal({ ...modal, contacts: e.target.value })} /></div>
             <div><label className="label">Follow-up notes</label><textarea rows={2} className="field resize-none" value={modal.follow_up ?? ''} onChange={(e) => setModal({ ...modal, follow_up: e.target.value })} /></div>
             <div className="flex items-center justify-between pt-2 border-t border-line/60">
-              {modal.id ? <button type="button" onClick={async () => { await db.remove('networking_events', modal.id!); setModal(null); }} className="btn-ghost text-xs text-rose-600"><Trash2 className="w-3.5 h-3.5" /> Delete</button> : <span />}
+              {modal.id ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete networking item?',
+                      message: `Are you sure you want to delete "${modal.name || 'this item'}"?`,
+                      onConfirm: async () => {
+                        await db.remove('networking_events', modal.id!);
+                        setModal(null);
+                        toast('Deleted');
+                      },
+                    })
+                  }
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              ) : <span />}
               <div className="flex gap-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary">Cancel</button><button type="submit" className="btn-primary">Save</button></div>
             </div>
           </form>
@@ -439,7 +481,16 @@ export function TeamModule() {
                   </select>
                   <button
                     type="button"
-                    onClick={() => db.remove('recruitment_roles', r.id)}
+                    onClick={() =>
+                      ui.askConfirm({
+                        title: 'Delete role?',
+                        message: `Are you sure you want to delete "${r.title}" and its candidates?`,
+                        onConfirm: async () => {
+                          await db.remove('recruitment_roles', r.id);
+                          toast('Role deleted');
+                        },
+                      })
+                    }
                     className="p-1.5 rounded-full text-faint hover:text-rose-600 transition"
                     aria-label="Delete role"
                   >
@@ -474,7 +525,21 @@ export function TeamModule() {
                           <select className="text-[11px] bg-surface border border-line rounded-lg pl-2 pr-6 py-1" value={c.stage} onChange={(e) => db.update('candidates', c.id, { stage: e.target.value })}>
                             {CANDIDATE_STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                           </select>
-                          <button type="button" onClick={() => db.remove('candidates', c.id)} className="text-faint hover:text-rose-600 text-xs">×</button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              ui.askConfirm({
+                                title: 'Remove candidate?',
+                                message: `Are you sure you want to remove "${c.name}"?`,
+                                onConfirm: async () => {
+                                  await db.remove('candidates', c.id);
+                                },
+                              })
+                            }
+                            className="text-faint hover:text-rose-600 text-xs"
+                          >
+                            ×
+                          </button>
                         </div>
                       </div>
                       <input className="field text-xs py-1" defaultValue={c.interview_notes ?? ''} onBlur={(e) => db.update('candidates', c.id, { interview_notes: e.target.value })} placeholder="Interview notes…" />
@@ -647,7 +712,25 @@ export function AdsModule() {
             </div>
             <div><label className="label">Results & takeaways</label><textarea rows={2} className="field resize-none" value={modal.results ?? ''} onChange={(e) => setModal({ ...modal, results: e.target.value })} /></div>
             <div className="flex items-center justify-between pt-2 border-t border-line/60">
-              {modal.id ? <button type="button" onClick={async () => { await db.remove('ad_campaigns', modal.id!); setModal(null); }} className="btn-ghost text-xs text-rose-600"><Trash2 className="w-3.5 h-3.5" /> Delete</button> : <span />}
+              {modal.id ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete campaign?',
+                      message: `Are you sure you want to delete "${modal.name || 'this campaign'}"?`,
+                      onConfirm: async () => {
+                        await db.remove('ad_campaigns', modal.id!);
+                        setModal(null);
+                        toast('Campaign deleted');
+                      },
+                    })
+                  }
+                  className="btn-ghost text-xs text-rose-600"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Delete
+                </button>
+              ) : <span />}
               <div className="flex gap-2"><button type="button" onClick={() => setModal(null)} className="btn-secondary">Cancel</button><button type="submit" className="btn-primary">Save</button></div>
             </div>
           </form>

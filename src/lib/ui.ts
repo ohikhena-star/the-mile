@@ -10,6 +10,12 @@ export interface QuickAddDefaults {
   category?: string;
   parent_id?: string;
 }
+export interface ConfirmState {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  onConfirm: () => Promise<void> | void;
+}
 interface UiState {
   quickAdd: QuickAddDefaults | null;
   editTask: Row | null; // full task editing
@@ -19,9 +25,10 @@ interface UiState {
   notifications: boolean;
   fabAction: (() => void) | null;
   celebration: { title: string; doneCount: number; totalCount: number } | null;
+  confirm: ConfirmState | null;
 }
 
-let state: UiState = { quickAdd: null, editTask: null, editRecurring: null, itemKey: null, reflection: null, notifications: false, fabAction: null, celebration: null };
+let state: UiState = { quickAdd: null, editTask: null, editRecurring: null, itemKey: null, reflection: null, notifications: false, fabAction: null, celebration: null, confirm: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<UiState>) => {
   state = { ...state, ...patch };
@@ -49,6 +56,8 @@ export const ui = {
     }, 3500);
   },
   closeCelebration: () => set({ celebration: null }),
+  askConfirm: (c: ConfirmState) => set({ confirm: c }),
+  closeConfirm: () => set({ confirm: null }),
 };
 
 export function useUi<T>(sel: (s: UiState) => T): T {

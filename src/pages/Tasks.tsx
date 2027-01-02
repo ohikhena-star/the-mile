@@ -261,7 +261,16 @@ export function Tasks() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => db.remove('recurring_tasks', r.id)}
+                  onClick={() =>
+                    ui.askConfirm({
+                      title: 'Delete recurring rule?',
+                      message: `Are you sure you want to delete "${r.title}"?`,
+                      onConfirm: async () => {
+                        await db.remove('recurring_tasks', r.id);
+                        toast('Recurring rule deleted');
+                      },
+                    })
+                  }
                   className="btn-ghost text-xs text-rose-600"
                 >
                   Delete

@@ -285,7 +285,22 @@ export function CalendarPage() {
                       {ev.location && ` · ${ev.location}`}
                     </p>
                   </div>
-                  <button type="button" onClick={() => db.remove('calendar_events', ev.id)} className="text-xs text-faint hover:text-rose-600">Delete</button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      ui.askConfirm({
+                        title: 'Delete event?',
+                        message: `Are you sure you want to delete "${ev.title}"?`,
+                        onConfirm: async () => {
+                          await db.remove('calendar_events', ev.id);
+                          toast('Event deleted');
+                        },
+                      })
+                    }
+                    className="text-xs text-faint hover:text-rose-600"
+                  >
+                    Delete
+                  </button>
                 </div>
               ))}
 

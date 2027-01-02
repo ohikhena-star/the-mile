@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
-import { Plus, X } from 'lucide-react';
+import { Loader2, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { computeNotifications } from '@/lib/notifications';
 import { fmtDate, today } from '@/lib/dates';
@@ -29,6 +29,53 @@ const NAV = [
 
 const MOBILE_PRIMARY = [NAV[0], NAV[1], NAV[2], NAV[3]];
 const MOBILE_MORE = [NAV[5], NAV[4], NAV[6], NAV[7], NAV[8], NAV[9]];
+
+function GlobalConfirmModal() {
+  const confirm = useUi((s) => s.confirm);
+  const [busy, setBusy] = useState(false);
+
+  if (!confirm) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink/40 backdrop-blur-[2px]"
+      onClick={() => !busy && ui.closeConfirm()}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="w-full sm:max-w-sm bg-surface border border-line rounded-t-3xl sm:rounded-3xl shadow-float p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="space-y-1">
+          <h2 className="text-base font-semibold text-ink">{confirm.title}</h2>
+          <p className="text-xs sm:text-sm text-sub leading-relaxed">{confirm.message}</p>
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={() => ui.closeConfirm()} className="btn-secondary" disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await confirm.onConfirm();
+                ui.closeConfirm();
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="btn-primary !bg-rose-600 hover:!bg-rose-700 !text-white"
+          >
+            {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {busy ? 'Deleting…' : confirm.confirmLabel || 'Yes, delete'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function DesktopUtilities() {
   const data = useData();
@@ -406,12 +453,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Global Modals */}
+      {saving > 0 && (
+        <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[75] px-3.5 py-1.5 rounded-full bg-ink text-surface text-xs font-medium shadow-float flex items-center gap-2 pointer-events-none">
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          <span>Saving…</span>
+        </div>
+      )}
       <QuickAddModal />
       <TaskEditorModal />
       <RecurringEditorModal />
       <ItemDetailModal />
       <ReflectionModal />
       <CelebrationCard />
+      <GlobalConfirmModal />
       <ToastContainer />
     </div>
   );
