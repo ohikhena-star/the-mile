@@ -178,7 +178,7 @@ export function ReflectionModal() {
                 <Icon icon="solar:stars-minimalistic-bold-duotone" className="w-4 h-4" /> Prompts
               </button>
               {promptsOpen && (
-                <div className="absolute left-0 bottom-11 z-40 w-72 rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5">
+                <div className="absolute left-0 bottom-11 z-40 w-[min(18rem,calc(100vw-3rem))] rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5 max-h-64 overflow-y-auto">
                   {prompts.map((p) => (
                     <button
                       key={p.key}

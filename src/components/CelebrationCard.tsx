@@ -77,12 +77,12 @@ export function CelebrationCard() {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[4px]"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[4px] overflow-y-auto"
       onClick={() => ui.closeCelebration()}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="stamp-entrance relative w-full max-w-[352px] pt-6"
+        className="stamp-entrance relative w-full max-w-[352px] pt-6 my-auto"
       >
         {/* Top Overlapping Circular Seal (#1, #2, #3 rolling counter) */}
         <div className="relative z-20 -mb-7 flex justify-center">

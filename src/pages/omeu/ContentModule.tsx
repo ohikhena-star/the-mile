@@ -176,7 +176,7 @@ export function ContentModule() {
                 })}
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="label">Shooting date</label>
                 <input type="date" className="field" value={editor.shoot_date ?? ''} onChange={(e) => setEditor({ ...editor, shoot_date: e.target.value })} />
@@ -198,7 +198,7 @@ export function ContentModule() {
               <label className="label">Idea notes / script</label>
               <textarea rows={2} className="field resize-none" value={editor.idea_notes ?? ''} onChange={(e) => setEditor({ ...editor, idea_notes: e.target.value })} />
             </div>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="label">Views / reach</label>
                 <input type="number" min={0} className="field" value={editor.metrics?.views ?? ''} onChange={(e) => setEditor({ ...editor, metrics: { ...(editor.metrics ?? {}), views: e.target.value } })} />

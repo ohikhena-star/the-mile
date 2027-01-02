@@ -310,7 +310,7 @@ export function TaskEditorModal() {
           <label className="label">Description</label>
           <textarea rows={2} className="field resize-none" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label className="label">Category</label>
             <Select value={form.category ?? 'personal'} onChange={(v) => setForm({ ...form, category: v })} options={getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))} />
