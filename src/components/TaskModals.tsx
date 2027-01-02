@@ -940,8 +940,8 @@ export function ItemDetailModal() {
         </div>
 
         {/* Footer actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line/60">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-line/60">
+          <div className="flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto">
             {item.kind === 'task' ? (
               <>
                 <button type="button" onClick={() => { ui.closeItem(); ui.openTaskEditor(item.task!); }} className="btn-secondary text-xs">
@@ -1022,7 +1022,7 @@ export function ItemDetailModal() {
             </button>
           </div>
           {item.status !== 'completed' && (
-            <button type="button" onClick={() => ui.openReflection(item.key, { completing: true })} className="btn-primary text-xs">
+            <button type="button" onClick={() => ui.openReflection(item.key, { completing: true })} className="btn-primary w-full sm:w-auto justify-center text-xs">
               <Check className="w-3.5 h-3.5" /> Complete & reflect
             </button>
           )}
