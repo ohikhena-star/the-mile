@@ -537,7 +537,7 @@ export function ItemDetailModal() {
   return (
     <Modal open={!!key} onClose={() => ui.closeItem()} title={item.title} subtitle={item.kind === 'occurrence' ? `Recurring · ${describeRule(item.rec!)}` : 'Task'} wide>
       <div className="space-y-4">
-        <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <CategoryPill category={item.category} />
             <PriorityFlag priority={item.priority} showLabel />
@@ -549,7 +549,7 @@ export function ItemDetailModal() {
             {project && <Badge>{project.name}</Badge>}
           </div>
           {(item.date || item.startTime) && (
-            <div className="flex items-center gap-1.5 text-xs text-sub">
+            <div className="flex items-center gap-1.5 text-xs text-sub ml-auto shrink-0">
               <Calendar className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {item.date ? fmtDate(item.date, 'EEE, d MMM yyyy') : ''}
