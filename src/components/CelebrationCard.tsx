@@ -18,15 +18,6 @@ const CONFETTI = [
   { left: '88%', delay: '40ms', color: '#fb923c', w: 6, h: 6 },
 ];
 
-function LaurelIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path d="M7.5 18.5c-2.6-1.8-4-4.7-3.7-7.9.2-2.2 1.2-4.2 2.8-5.7.4-.4 1-.2 1.1.3.2 1.2.6 2.3 1.2 3.2.2.3.1.8-.2 1-.9.6-1.4 1.5-1.4 2.6 0 1.4.8 2.6 2 3.2.4.2.5.7.2 1.1-.5.7-1.2 1.5-2 2.2Zm9 0c2.6-1.8 4-4.7 3.7-7.9-.2-2.2-1.2-4.2-2.8-5.7-.4-.4-1-.2-1.1.3-.2 1.2-.6 2.3-1.2 3.2-.2.3-.1.8.2 1 .9.6 1.4 1.5 1.4 2.6 0 1.4-.8 2.6-2 3.2-.4.2-.5.7-.2 1.1.5.7 1.2 1.5 2 2.2Z" />
-      <path d="M9.5 19.3h5a.75.75 0 0 1 0 1.5h-5a.75.75 0 0 1 0-1.5Z" />
-    </svg>
-  );
-}
-
 export function CelebrationCard() {
   const c = useUi((s) => s.celebration);
   const data = useData();
@@ -195,7 +186,7 @@ export function CelebrationCard() {
                       d.isToday ? 'bg-amber-400/20 text-amber-600' : 'bg-muted text-sub/70'
                     }`}
                   >
-                    <LaurelIcon className="w-3.5 h-3.5" />
+                    <Flame className="w-3.5 h-3.5" />
                   </span>
                 ) : (
                   <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-ink tabular-nums">
