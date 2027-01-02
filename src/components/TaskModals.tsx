@@ -17,6 +17,15 @@ import { commit, db, refresh, toast, useData, useSettings } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 import type { BatchOp, Row, TaskStatus } from '@/lib/types';
 
+function alignToWeekdays(baseDate: string, days: number[]): string {
+  if (!baseDate || days.length === 0) return baseDate;
+  for (let offset = 0; offset < 7; offset++) {
+    const candidate = addDaysStr(baseDate, offset);
+    if (days.includes(weekdayOf(candidate))) return candidate;
+  }
+  return baseDate;
+}
+
 /* ------------------------------------------------------------------ */
 /* 1. Fast Quick Add                                                   */
 /* ------------------------------------------------------------------ */
@@ -38,15 +47,6 @@ export function QuickAddModal() {
   const [freq, setFreq] = useState<Freq>('daily');
   const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
   const [busy, setBusy] = useState(false);
-
-  function alignToWeekdays(baseDate: string, days: number[]): string {
-    if (!baseDate || days.length === 0) return baseDate;
-    for (let offset = 0; offset < 7; offset++) {
-      const candidate = addDaysStr(baseDate, offset);
-      if (days.includes(weekdayOf(candidate))) return candidate;
-    }
-    return baseDate;
-  }
 
   useEffect(() => {
     if (!defaults) return;
@@ -250,6 +250,10 @@ export function TaskEditorModal() {
   const settings = useSettings();
   const [form, setForm] = useState<Record<string, any>>({});
   const [linkInput, setLinkInput] = useState('');
+  const [isRec, setIsRec] = useState(false);
+  const [freq, setFreq] = useState<Freq>('daily');
+  const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
+  const [recEndDate, setRecEndDate] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -272,6 +276,10 @@ export function TaskEditorModal() {
       links: Array.isArray(task.links) ? task.links : [],
     });
     setLinkInput('');
+    setIsRec(false);
+    setFreq('daily');
+    setWeekdays([1, 3, 5]);
+    setRecEndDate('');
   }, [task]);
 
   if (!task) return null;
@@ -281,6 +289,42 @@ export function TaskEditorModal() {
     if (!task) return;
     setBusy(true);
     try {
+      if (isRec && !task.parent_id) {
+        const activeDays = freq === 'weekly' || freq === 'custom' ? weekdays : freq === 'weekdays' ? [1, 2, 3, 4, 5] : [];
+        const baseStart = form.start_date || form.due_date || today();
+        const alignedStart = activeDays.length > 0 ? alignToWeekdays(baseStart, activeDays) : baseStart;
+        const ok = await commit([
+          {
+            op: 'insert',
+            table: 'recurring_tasks',
+            data: {
+              id: uid(),
+              title: (form.title ?? '').trim(),
+              description: form.description || null,
+              category: form.category || 'personal',
+              priority: form.priority || 'medium',
+              start_date: alignedStart,
+              end_date: recEndDate || null,
+              start_time: form.start_time || null,
+              end_time: form.end_time || null,
+              freq,
+              interval: 1,
+              weekdays: activeDays,
+              goal_id: form.goal_id || null,
+              project_id: form.project_id || null,
+              reflection_kind: form.reflection_kind || null,
+              active: true,
+            },
+          },
+          { op: 'delete', table: 'tasks', id: task.id },
+        ]);
+        if (ok) {
+          toast('Converted to recurring task', { tone: 'success' });
+          ui.closeTaskEditor();
+        }
+        return;
+      }
+
       await db.update('tasks', task.id, {
         ...form,
         start_date: form.start_date || null,
@@ -393,6 +437,56 @@ export function TaskEditorModal() {
           <label className="label">Notes</label>
           <textarea rows={3} className="field resize-none" value={form.notes ?? ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </div>
+        {!task.parent_id && (
+          <div className="pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isRec}
+                onChange={(e) => setIsRec(e.target.checked)}
+                className="rounded"
+              />
+              Make this a recurring task
+            </label>
+            {isRec && (
+              <div className="mt-2.5 p-3 rounded-xl bg-canvas border border-line space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="label">Frequency</label>
+                    <Select
+                      value={freq}
+                      onChange={(v) => setFreq(v as Freq)}
+                      options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="label">End date (optional)</label>
+                    <DateField value={recEndDate} onChange={setRecEndDate} />
+                  </div>
+                </div>
+                {(freq === 'weekly' || freq === 'custom') && (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setWeekdays((w) => (w.includes(i) ? w.filter((x) => x !== i) : [...w, i]))}
+                          className={`px-2.5 py-1 rounded-full text-xs border ${weekdays.includes(i) ? 'bg-ink text-surface border-ink' : 'bg-surface text-sub border-line'}`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-sub">
+                      Starts on {fmtDate(alignToWeekdays(form.start_date || form.due_date || today(), weekdays), 'EEE, d MMM yyyy')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
           <button type="button" onClick={() => ui.closeTaskEditor()} className="btn-secondary">Cancel</button>
           <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save changes'}</button>
