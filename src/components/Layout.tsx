@@ -126,8 +126,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifTab, setNotifTab] = useState<'all' | 'tasks' | 'reviews'>('all');
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mile_nav_collapsed') === '1');
+  const [notifTick, setNotifTick] = useState(0);
   const navigate = useNavigate();
   const loc = useLocation();
+
+  useEffect(() => {
+    const id = setInterval(() => setNotifTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     api.track('page_view', loc.pathname).catch(() => {});
@@ -145,12 +151,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
     });
   }
 
-  const notifications = useMemo(() => computeNotifications(data, settings), [data, settings]);
+  const notifications = useMemo(() => computeNotifications(data, settings), [data, settings, notifTick]);
 
   useEffect(() => {
     if (!settings?.reminders?.browser || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     for (const n of notifications) {
-      if (!n.urgent) continue;
       const key = `os27_notif_${n.id}`;
       if (sessionStorage.getItem(key)) continue;
       sessionStorage.setItem(key, '1');
@@ -404,6 +409,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {/* Browser Reminder Enable Banner */}
+            {typeof Notification !== 'undefined' &&
+              (!settings?.reminders?.browser || Notification.permission !== 'granted') &&
+              Notification.permission !== 'denied' && (
+                <div className="px-4 py-2.5 bg-canvas/80 border-b border-line/60 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-sub">Get browser & OS alerts for reminders</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const perm = await Notification.requestPermission();
+                      if (perm === 'granted') {
+                        await saveSettings({ reminders: { ...settings.reminders, enabled: true, browser: true } });
+                      }
+                    }}
+                    className="btn-primary !h-7 !px-2.5 text-[11px] shrink-0"
+                  >
+                    Enable
+                  </button>
+                </div>
+              )}
 
             {/* Notification List */}
             <div className="max-h-80 overflow-y-auto divide-y divide-line/60">
