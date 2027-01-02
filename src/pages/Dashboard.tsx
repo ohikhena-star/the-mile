@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Share2 } from 'lucide-react';
 import { AgendaRow } from '@/components/AgendaRow';
 import { DesktopUtilities } from '@/components/Layout';
 import { WeekStrip } from '@/components/WeekStrip';
@@ -56,9 +57,36 @@ export function Dashboard() {
               ]}
             />
           </div>
-          <button type="button" onClick={() => ui.openQuickAdd({ date: selectedDay })} className="btn-ghost text-xs shrink-0">
-            + Add
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {todayAll.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  ui.openShare({
+                    kind: 'task',
+                    badge: fmtDate(selectedDay, 'EEE, d MMM'),
+                    title: selectedDay === t ? "Today's Tasks" : `Tasks · ${fmtDate(selectedDay, 'd MMM')}`,
+                    subtitle: `${todayDone.length} of ${todayAll.length} completed`,
+                    stats: [
+                      { label: 'Total', value: `${todayAll.length}` },
+                      { label: 'Done', value: `${todayDone.length}` },
+                      { label: 'Left', value: `${todayPending.length}` },
+                    ],
+                    bullets: todayAll.map((i) => `${i.status === 'completed' ? '✓' : '○'} ${i.title}`),
+                    textFallback: `${fmtDate(selectedDay, 'EEE, d MMM yyyy')} (${todayDone.length}/${todayAll.length} done)\n` + todayAll.map((i) => `- [${i.status === 'completed' ? 'x' : ' '}] ${i.title}`).join('\n'),
+                  })
+                }
+                className="btn-ghost text-xs"
+                title="Share day's tasks as image / PDF"
+                aria-label="Share day's tasks"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button type="button" onClick={() => ui.openQuickAdd({ date: selectedDay })} className="btn-ghost text-xs shrink-0">
+              + Add
+            </button>
+          </div>
         </div>
 
         {taskTab === 'todo' && (

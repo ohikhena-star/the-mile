@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowUp, CalendarClock, CheckSquare, Loader2, Plus, Repeat, Search } from 'lucide-react';
+import { ArrowUp, CalendarClock, CheckSquare, Loader2, Plus, Repeat, Search, Share2 } from 'lucide-react';
 import { AgendaRow } from '@/components/AgendaRow';
 import { Select } from '@/components/Select';
 import { Badge, CategoryPill, EmptyState, PageHeader, Tabs } from '@/components/ui';
 import { getCategories, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
-import { addDaysStr, fmtTime, today } from '@/lib/dates';
+import { addDaysStr, fmtDate, fmtTime, today } from '@/lib/dates';
 import { agenda, fromTask, isOpen, missedRecurring, overdueTasks, unscheduledTasks } from '@/lib/items';
 import { rollOver } from '@/lib/actions';
 import { describeRule } from '@/lib/recurrence';
@@ -83,9 +83,35 @@ export function Tasks() {
         title="Tasks"
         subtitle="Manage daily tasks, recurring routines, subtasks and reflections"
         actions={
-          <button type="button" onClick={() => ui.openQuickAdd({ date: t })} className="btn-primary hidden md:inline-flex">
-            <Plus className="w-4 h-4" /> New task
-          </button>
+          <div className="flex items-center gap-2">
+            {todayList.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const done = todayList.filter((i) => i.status === 'completed').length;
+                  ui.openShare({
+                    kind: 'task',
+                    badge: fmtDate(t, 'EEE, d MMM'),
+                    title: "Today's Tasks",
+                    subtitle: `${done} of ${todayList.length} completed`,
+                    stats: [
+                      { label: 'Total', value: `${todayList.length}` },
+                      { label: 'Done', value: `${done}` },
+                      { label: 'Left', value: `${todayList.length - done}` },
+                    ],
+                    bullets: todayList.map((i) => `${i.status === 'completed' ? '✓' : '○'} ${i.title}`),
+                    textFallback: `Today (${done}/${todayList.length} done)\n` + todayList.map((i) => `- [${i.status === 'completed' ? 'x' : ' '}] ${i.title}`).join('\n'),
+                  });
+                }}
+                className="btn-secondary text-xs"
+              >
+                <Share2 className="w-3.5 h-3.5" /> Share day
+              </button>
+            )}
+            <button type="button" onClick={() => ui.openQuickAdd({ date: t })} className="btn-primary hidden md:inline-flex">
+              <Plus className="w-4 h-4" /> New task
+            </button>
+          </div>
         }
       />
 

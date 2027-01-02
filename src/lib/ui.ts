@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Row } from './types';
+import type { ShareCardPayload } from './shareCard';
 
 /** Global UI state for sheets/modals that can be opened from anywhere. */
 export interface QuickAddDefaults {
@@ -26,9 +27,10 @@ interface UiState {
   fabAction: (() => void) | null;
   celebration: { title: string; doneCount: number; totalCount: number } | null;
   confirm: ConfirmState | null;
+  share: ShareCardPayload | null;
 }
 
-let state: UiState = { quickAdd: null, editTask: null, editRecurring: null, itemKey: null, reflection: null, notifications: false, fabAction: null, celebration: null, confirm: null };
+let state: UiState = { quickAdd: null, editTask: null, editRecurring: null, itemKey: null, reflection: null, notifications: false, fabAction: null, celebration: null, confirm: null, share: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<UiState>) => {
   state = { ...state, ...patch };
@@ -58,6 +60,8 @@ export const ui = {
   closeCelebration: () => set({ celebration: null }),
   askConfirm: (c: ConfirmState) => set({ confirm: c }),
   closeConfirm: () => set({ confirm: null }),
+  openShare: (s: ShareCardPayload) => set({ share: s }),
+  closeShare: () => set({ share: null }),
 };
 
 export function useUi<T>(sel: (s: UiState) => T): T {

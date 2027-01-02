@@ -11,6 +11,7 @@ import { ui, useUi } from '@/lib/ui';
 import { ItemDetailModal, QuickAddModal, RecurringEditorModal, TaskEditorModal } from './TaskModals';
 import { ReflectionModal } from './ReflectionModal';
 import { CelebrationCard } from './CelebrationCard';
+import { ShareCardModal } from './ShareCardModal';
 import { MileMark } from './MileLogo';
 import { ToastContainer } from './ui';
 
@@ -29,6 +30,11 @@ const NAV = [
 
 const MOBILE_PRIMARY = [NAV[0], NAV[1], NAV[2], NAV[3]];
 const MOBILE_MORE = [NAV[5], NAV[4], NAV[6], NAV[7], NAV[8], NAV[9]];
+
+function GlobalShareModal() {
+  const payload = useUi((s) => s.share);
+  return <ShareCardModal payload={payload} onClose={() => ui.closeShare()} />;
+}
 
 function GlobalConfirmModal() {
   const confirm = useUi((s) => s.confirm);
@@ -466,6 +472,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <ReflectionModal />
       <CelebrationCard />
       <GlobalConfirmModal />
+      <GlobalShareModal />
       <ToastContainer />
     </div>
   );

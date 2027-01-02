@@ -1,6 +1,6 @@
 import React from 'react';
 import { Icon } from '@iconify/react';
-import { Edit3, Trash2 } from 'lucide-react';
+import { Edit3, Share2, Trash2 } from 'lucide-react';
 import { CheckCircle } from './ui';
 import { catMeta } from '@/lib/constants';
 import { fmtDate, fmtTime } from '@/lib/dates';
@@ -89,6 +89,29 @@ export function AgendaRow({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            ui.openShare({
+              kind: 'task',
+              badge: done ? 'Task completed' : 'Task',
+              title: item.title,
+              subtitle: item.date ? `Scheduled: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : 'Unscheduled',
+              stats: [
+                { label: 'Category', value: cat.label },
+                { label: 'Priority', value: item.priority },
+                { label: 'Status', value: done ? 'Done' : 'Open' },
+              ],
+              textFallback: `${item.title}${item.date ? ` · ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}`,
+            });
+          }}
+          className="p-1.5 rounded-full text-faint hover:text-ink hover:bg-muted transition md:opacity-0 md:group-hover:opacity-100"
+          aria-label="Share task"
+          title="Share as image / PDF"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
             if (item.kind === 'task' && item.task) ui.openTaskEditor(item.task);
             else if (item.rec) ui.openRecurringEditor(item.rec);
           }}
@@ -97,6 +120,29 @@ export function AgendaRow({
           title="Edit"
         >
           <Edit3 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            ui.openShare({
+              kind: 'task',
+              badge: done ? 'Task completed' : 'Task',
+              title: item.title,
+              subtitle: item.date ? `Scheduled: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : 'Unscheduled',
+              stats: [
+                { label: 'Category', value: cat.label },
+                { label: 'Priority', value: item.priority },
+                { label: 'Status', value: done ? 'Done' : 'Open' },
+              ],
+              textFallback: `${item.title}${item.date ? ` · ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}`,
+            });
+          }}
+          className="p-1.5 rounded-full text-faint hover:text-ink hover:bg-muted transition md:opacity-0 md:group-hover:opacity-100"
+          aria-label="Share task"
+          title="Share as image / PDF"
+        >
+          <Share2 className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
