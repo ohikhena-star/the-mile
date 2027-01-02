@@ -112,10 +112,10 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: 
   const sub = dark ? '#a1a1aa' : '#71717a';
   const mutedBg = dark ? '#27272a' : '#f4f4f5';
 
-  const cx = 56;
-  const cy = 116;
-  const cw = W - 112;
-  const R = 60;
+  const cx = 40;
+  const cy = 96;
+  const cw = W - 80;
+  const R = 56;
 
   // Pre-measure title & subtitle to compute exact compact height
   ctx.font = `800 54px ${FONT}`;
@@ -128,18 +128,18 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: 
   const hasWeek = (payload.weekDays?.length ?? 0) > 0;
   const hasStats = !hasWeek && (payload.stats?.length ?? 0) > 0;
 
-  const eyebrowY = cy + 122;
-  const titleStartY = eyebrowY + 58;
-  const medY = titleStartY + titleLines.length * 64 + 14;
-  const medSize = 186;
-  const subStartY = medY + medSize + 48;
-  const pillY = subStartY + (subLines.length > 0 ? subLines.length * 38 + 12 : 0);
-  const dividerY = pillY + 46;
-  const stripY = dividerY + 44;
-  const stripEndY = hasWeek ? stripY + 116 : hasStats ? stripY + 128 : stripY;
-  const footY = stripEndY + 34;
-  const ch = footY + 38 - cy;
-  const H = cy + ch + 44;
+  const eyebrowY = cy + 114;
+  const titleStartY = eyebrowY + 56;
+  const medY = titleStartY + titleLines.length * 64 + 12;
+  const medSize = 184;
+  const subStartY = medY + medSize + 46;
+  const pillY = subStartY + (subLines.length > 0 ? subLines.length * 38 + 10 : 0);
+  const dividerY = pillY + 42;
+  const stripY = dividerY + 38;
+  const stripEndY = hasWeek ? stripY + 96 : hasStats ? stripY + 110 : stripY;
+  const footY = stripEndY + 42;
+  const ch = footY + 30 - cy;
+  const H = cy + ch + 36;
 
   ctx.canvas.height = H;
 
