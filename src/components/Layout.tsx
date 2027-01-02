@@ -141,12 +141,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
       if (document.visibilityState !== 'visible') return;
       if (Date.now() - lastSync < 15_000) return;
       lastSync = Date.now();
-      refresh();
+      refresh().catch(() => undefined);
     };
     window.addEventListener('focus', syncNow);
     document.addEventListener('visibilitychange', syncNow);
     const id = setInterval(() => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible') refresh().catch(() => undefined);
     }, 45_000);
     return () => {
       window.removeEventListener('focus', syncNow);

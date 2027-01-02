@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, Flame, Share2, X } from 'lucide-react';
+import { Check, Copy, Flame, Share2, X } from 'lucide-react';
 import { ShareCardModal } from './ShareCardModal';
 import { addDaysStr, fmtDate, rangeDays, today, weekStart } from '@/lib/dates';
 import type { ShareCardPayload } from '@/lib/shareCard';
@@ -23,6 +23,7 @@ export function CelebrationCard() {
   const data = useData();
   const [stepIdx, setStepIdx] = useState(0);
   const [burst, setBurst] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
 
   const len = c ? Math.min(3, Math.max(1, c.doneCount)) : 0;
@@ -233,11 +234,14 @@ export function CelebrationCard() {
               onClick={async () => {
                 const url = typeof window !== 'undefined' ? window.location.origin : 'https://the-mile-bice.vercel.app';
                 await navigator.clipboard?.writeText(url).catch(() => undefined);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
                 toast('Link copied', { tone: 'success' });
               }}
               className="flex-1 h-10 rounded-full bg-muted text-ink text-xs font-semibold hover:bg-line/70 transition inline-flex items-center justify-center gap-1.5"
             >
-              <Copy className="w-3.5 h-3.5" /> Copy link
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? 'Copied!' : 'Copy link'}
             </button>
           </div>
         </div>
