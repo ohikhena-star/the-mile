@@ -5,7 +5,7 @@ import { Loader2, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { computeNotifications } from '@/lib/notifications';
 import { fmtDate, today } from '@/lib/dates';
-import { refresh, saveSettings, useApp, useData, useSettings, useUser } from '@/lib/store';
+import { refresh, saveSettings, toast, useApp, useData, useSettings, useUser } from '@/lib/store';
 import { toggleTheme, useTheme } from '@/lib/theme';
 import { ui, useUi } from '@/lib/ui';
 import { ItemDetailModal, QuickAddModal, RecurringEditorModal, TaskEditorModal } from './TaskModals';
@@ -145,6 +145,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [notifTab, setNotifTab] = useState<'all' | 'tasks' | 'reviews'>('all');
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mile_nav_collapsed') === '1');
   const [notifTick, setNotifTick] = useState(0);
+  const [notifPromptDismissed, setNotifPromptDismissed] = useState(
+    () => typeof localStorage !== 'undefined' && localStorage.getItem('os27_notif_prompt_dismissed') === '1',
+  );
   const navigate = useNavigate();
   const loc = useLocation();
 
@@ -213,6 +216,34 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   function dismiss(id: string) {
     saveSettings({ dismissedNotifications: [...(settings.dismissedNotifications ?? []).slice(-100), id] });
+  }
+
+  const showNotifPrompt =
+    !notifPromptDismissed &&
+    typeof Notification !== 'undefined' &&
+    Notification.permission === 'default' &&
+    settings?.reminders?.enabled !== false;
+
+  async function enableDeviceReminders() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        await saveSettings({ reminders: { ...settings.reminders, enabled: true, browser: true } });
+        toast('Reminders enabled on this device', { tone: 'success' });
+      } else {
+        toast('Notifications blocked in browser settings', { tone: 'error' });
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      localStorage.setItem('os27_notif_prompt_dismissed', '1');
+      setNotifPromptDismissed(true);
+    }
+  }
+
+  function dismissNotifPrompt() {
+    localStorage.setItem('os27_notif_prompt_dismissed', '1');
+    setNotifPromptDismissed(true);
   }
 
   const isMoreActive = moreItems.some((m) => loc.pathname.startsWith(m.to));
@@ -328,6 +359,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <main className={`flex-1 min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10 transition-all duration-200 ${collapsed ? 'md:pl-[72px]' : 'md:pl-60 lg:pl-64'}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-0 sm:pt-6">
+          {showNotifPrompt && (
+            <div className="mb-3 rounded-2xl bg-surface border border-line/80 px-3.5 py-2.5 shadow-card flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon icon="solar:bell-bold-duotone" className="w-4 h-4 text-ink shrink-0" />
+                <p className="text-xs text-ink font-medium truncate">Get task & habit reminders on this device?</p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                <button type="button" onClick={dismissNotifPrompt} className="btn-ghost !h-7 !px-2.5 text-[11px]">
+                  Not now
+                </button>
+                <button type="button" onClick={enableDeviceReminders} className="btn-primary !h-7 !px-3 text-[11px]">
+                  Enable
+                </button>
+              </div>
+            </div>
+          )}
           {children}
         </div>
       </main>
