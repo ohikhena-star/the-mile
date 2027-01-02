@@ -96,18 +96,33 @@ export function sortItems(items: AgendaItem[]) {
   );
 }
 
-/** One-off tasks past their date that are still open. */
+function isPastTimeOnRef(item: { date: string; startTime: string | null; endTime: string | null }, ref: string): boolean {
+  if (item.date !== ref || ref !== today()) return false;
+  const dueTime = item.endTime ?? item.startTime;
+  if (!dueTime) return false;
+  const dueMin = timeToMinutes(dueTime);
+  if (dueMin === null) return false;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  return dueMin < nowMin;
+}
+
+/** One-off tasks past their date or past their scheduled time today that are still open. */
 export function overdueTasks(data: Data, ref = today()): AgendaItem[] {
   return sortItems(
-    data.tasks.filter((t) => !t.parent_id && isOpen(t.status) && taskDate(t) && taskDate(t)! < ref).map(fromTask),
+    data.tasks
+      .filter((t) => !t.parent_id && isOpen(t.status))
+      .map(fromTask)
+      .filter((item) => item.date && (item.date < ref || isPastTimeOnRef(item, ref))),
   );
 }
 
-/** Recurring occurrences in the last `days` days that were never completed (not auto-completed). */
+/** Recurring occurrences in the last `days` days (or past their time today) that were never completed. */
 export function missedRecurring(data: Data, days = 7, ref = today()): AgendaItem[] {
   const from = addDaysStr(ref, -days);
-  const to = addDaysStr(ref, -1);
-  return agenda(data, from, to).filter((i) => i.kind === 'occurrence' && isOpen(i.status));
+  return agenda(data, from, ref).filter(
+    (i) => i.kind === 'occurrence' && isOpen(i.status) && (i.date < ref || isPastTimeOnRef(i, ref)),
+  );
 }
 
 export const unscheduledTasks = (data: Data) =>

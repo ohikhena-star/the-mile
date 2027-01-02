@@ -73,8 +73,21 @@ export async function rollOver(items: AgendaItem[], date: string) {
   if (items.length === 0) return true;
   const ops: BatchOp[] = [];
   for (const item of items) {
-    if (item.kind === 'task') ops.push({ op: 'update', table: 'tasks', id: item.task!.id, data: { due_date: date, ...(item.task!.start_date && item.task!.start_date > date ? { start_date: date } : {}) } });
-    else ops.push(occurrenceUpsert(item, { scheduled_date: date }).op);
+    const clearTime = item.date === date ? { start_time: null, end_time: null } : {};
+    if (item.kind === 'task') {
+      ops.push({
+        op: 'update',
+        table: 'tasks',
+        id: item.task!.id,
+        data: {
+          due_date: date,
+          ...(item.task!.start_date && item.task!.start_date > date ? { start_date: date } : {}),
+          ...clearTime,
+        },
+      });
+    } else {
+      ops.push(occurrenceUpsert(item, { scheduled_date: date, ...clearTime }).op);
+    }
   }
   const ok = await commit(ops);
   if (ok) toast(`Moved ${items.length} item${items.length === 1 ? '' : 's'}`, { tone: 'success' });
