@@ -88,7 +88,10 @@ export function QuickAddModal() {
           project_id: projectId || null,
           active: true,
         });
-        if (row) toast('Recurring task created', { tone: 'success' });
+        if (row) {
+          toast('Recurring task created', { tone: 'success' });
+          ui.closeQuickAdd();
+        }
       } else {
         const row = await db.insert('tasks', {
           parent_id: defaults?.parent_id || null,
@@ -102,9 +105,11 @@ export function QuickAddModal() {
           project_id: projectId || null,
           status: 'not_started',
         });
-        if (row) toast('Task added', { tone: 'success' });
+        if (row) {
+          toast('Task added', { tone: 'success' });
+          ui.closeQuickAdd();
+        }
       }
-      ui.closeQuickAdd();
     } finally {
       setBusy(false);
     }
@@ -570,7 +575,7 @@ export function RecurringEditorModal() {
             <Select value={form.freq ?? 'daily'} onChange={(v) => setForm({ ...form, freq: v })} options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))} />
           </div>
           <div>
-            <label className="label">Every N</label>
+            <label className="label">Repeat every</label>
             <input type="number" min={1} className="field" value={form.interval ?? 1} onChange={(e) => setForm({ ...form, interval: e.target.value })} />
           </div>
           <div>
