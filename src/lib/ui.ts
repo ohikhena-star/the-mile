@@ -53,9 +53,6 @@ export const ui = {
   triggerFab: () => (state.fabAction ? state.fabAction() : set({ quickAdd: {} })),
   showCelebration: (c: { title: string; doneCount: number; totalCount: number }) => {
     set({ celebration: c });
-    setTimeout(() => {
-      if (state.celebration?.title === c.title) set({ celebration: null });
-    }, 3500);
   },
   closeCelebration: () => set({ celebration: null }),
   askConfirm: (c: ConfirmState) => set({ confirm: c }),
