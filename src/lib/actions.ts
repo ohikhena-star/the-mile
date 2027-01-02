@@ -50,22 +50,27 @@ export const setStatus = async (item: AgendaItem, status: TaskStatus) => {
   return ok;
 };
 
-export function reschedule(item: AgendaItem, date: string, times?: { start_time?: string | null; end_time?: string | null }) {
+export async function reschedule(item: AgendaItem, date: string, times?: { start_time?: string | null; end_time?: string | null }) {
+  let ok = false;
   if (item.kind === 'task') {
     const t = item.task!;
     const data: Partial<Row> = { due_date: date, ...times };
     if (t.start_date && t.start_date > date) data.start_date = date;
     if (!t.due_date && t.start_date) data.start_date = date;
     if (t.status === 'deferred') data.status = 'not_started';
-    return commit([{ op: 'update', table: 'tasks', id: t.id, data }]);
+    ok = await commit([{ op: 'update', table: 'tasks', id: t.id, data }]);
+  } else {
+    const patch: Partial<Row> = { scheduled_date: date, ...times };
+    if (item.status === 'deferred') patch.status = 'not_started';
+    ok = await commit([occurrenceUpsert(item, patch).op]);
   }
-  const patch: Partial<Row> = { scheduled_date: date, ...times };
-  if (item.status === 'deferred') patch.status = 'not_started';
-  return commit([occurrenceUpsert(item, patch).op]);
+  if (!ok) toast('Could not reschedule — try again', { tone: 'error' });
+  return ok;
 }
 
 /** Moves a set of unfinished items to a target date (never marks them complete). */
 export async function rollOver(items: AgendaItem[], date: string) {
+  if (items.length === 0) return true;
   const ops: BatchOp[] = [];
   for (const item of items) {
     if (item.kind === 'task') ops.push({ op: 'update', table: 'tasks', id: item.task!.id, data: { due_date: date, ...(item.task!.start_date && item.task!.start_date > date ? { start_date: date } : {}) } });
@@ -73,6 +78,7 @@ export async function rollOver(items: AgendaItem[], date: string) {
   }
   const ok = await commit(ops);
   if (ok) toast(`Moved ${items.length} item${items.length === 1 ? '' : 's'}`, { tone: 'success' });
+  else toast('Could not move tasks — try again', { tone: 'error' });
   return ok;
 }
 

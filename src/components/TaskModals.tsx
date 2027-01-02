@@ -239,7 +239,10 @@ export function QuickAddModal() {
 
         <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
           <button type="button" onClick={() => ui.closeQuickAdd()} className="btn-secondary">Cancel</button>
-          <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Create task'}</button>
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {busy ? 'Saving…' : 'Create task'}
+          </button>
         </div>
       </form>
     </Modal>
@@ -330,7 +333,7 @@ export function TaskEditorModal() {
         return;
       }
 
-      await db.update('tasks', task.id, {
+      const ok = await db.update('tasks', task.id, {
         ...form,
         start_date: form.start_date || null,
         due_date: form.due_date || null,
@@ -341,8 +344,10 @@ export function TaskEditorModal() {
         reminder_minutes: form.reminder_minutes === '' ? null : Number(form.reminder_minutes),
         reflection_kind: form.reflection_kind || null,
       });
-      toast('Task updated', { tone: 'success' });
-      ui.closeTaskEditor();
+      if (ok) {
+        toast('Task updated', { tone: 'success' });
+        ui.closeTaskEditor();
+      }
     } finally {
       setBusy(false);
     }
@@ -494,7 +499,10 @@ export function TaskEditorModal() {
         </div>
         <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
           <button type="button" onClick={() => ui.closeTaskEditor()} className="btn-secondary">Cancel</button>
-          <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save changes'}</button>
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {busy ? 'Saving…' : 'Save changes'}
+          </button>
         </div>
       </form>
     </Modal>
@@ -538,7 +546,7 @@ export function RecurringEditorModal() {
     if (!rec) return;
     setBusy(true);
     try {
-      await db.update('recurring_tasks', rec.id, {
+      const ok = await db.update('recurring_tasks', rec.id, {
         ...form,
         interval: Math.max(1, Number(form.interval) || 1),
         month_day: form.month_day === '' ? null : Number(form.month_day),
@@ -547,8 +555,10 @@ export function RecurringEditorModal() {
         end_time: form.end_time || null,
         goal_id: form.goal_id || null,
       });
-      toast('Schedule updated', { tone: 'success' });
-      ui.closeRecurringEditor();
+      if (ok) {
+        toast('Schedule updated', { tone: 'success' });
+        ui.closeRecurringEditor();
+      }
     } finally {
       setBusy(false);
     }
@@ -632,7 +642,10 @@ export function RecurringEditorModal() {
         </div>
         <div className="flex justify-end gap-2 pt-2 border-t border-line/60">
           <button type="button" onClick={() => ui.closeRecurringEditor()} className="btn-secondary">Cancel</button>
-          <button type="submit" disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save schedule'}</button>
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {busy ? 'Saving…' : 'Save schedule'}
+          </button>
         </div>
       </form>
     </Modal>
@@ -647,13 +660,19 @@ export function ItemDetailModal() {
   const data = useData();
   const item = key ? findItem(data, key) : null;
   const [reschedDate, setReschedDate] = useState('');
+  const [moving, setMoving] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
   const [subTitle, setSubTitle] = useState('');
+  const [addingSub, setAddingSub] = useState(false);
   const [breaking, setBreaking] = useState(false);
   const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
 
   useEffect(() => {
     if (item) setReschedDate(item.date);
     setSubTitle('');
+    setMoving(false);
+    setStatusBusy(false);
+    setAddingSub(false);
   }, [key]);
 
   if (!key || !item) return null;
@@ -666,21 +685,26 @@ export function ItemDetailModal() {
 
   async function addSub(e: React.FormEvent) {
     e.preventDefault();
-    if (!subTitle.trim() || item?.kind !== 'task') return;
-    await db.insert('tasks', {
-      parent_id: item.task!.id,
-      title: subTitle.trim(),
-      category: item.category,
-      priority: 'medium',
-      status: 'not_started',
-    });
-    setSubTitle('');
+    if (!subTitle.trim() || item?.kind !== 'task' || addingSub) return;
+    setAddingSub(true);
+    try {
+      const ok = await db.insert('tasks', {
+        parent_id: item.task!.id,
+        title: subTitle.trim(),
+        category: item.category,
+        priority: 'medium',
+        status: 'not_started',
+      });
+      if (ok) setSubTitle('');
+    } finally {
+      setAddingSub(false);
+    }
   }
 
   return (
     <Modal open={!!key} onClose={() => ui.closeItem()} title={item.title} subtitle={item.kind === 'occurrence' ? `Recurring · ${describeRule(item.rec!)}` : 'Task'} wide>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <CategoryPill category={item.category} />
             <PriorityFlag priority={item.priority} showLabel />
@@ -692,7 +716,7 @@ export function ItemDetailModal() {
             {project && <Badge>{project.name}</Badge>}
           </div>
           {(item.date || item.startTime) && (
-            <div className="flex items-center gap-1.5 text-xs text-sub ml-auto shrink-0">
+            <div className="flex items-center gap-1.5 text-xs text-sub sm:ml-auto shrink-0">
               <Calendar className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {item.date ? fmtDate(item.date, 'EEE, d MMM yyyy') : ''}
@@ -715,10 +739,19 @@ export function ItemDetailModal() {
             <label className="label">Status</label>
             <Select
               value={item.status}
-              onChange={(v) => {
+              onChange={async (v) => {
+                if (statusBusy) return;
                 const next = v as TaskStatus;
-                if (next === 'completed') ui.openReflection(item.key, { completing: true });
-                else setStatus(item, next);
+                if (next === 'completed') {
+                  ui.openReflection(item.key, { completing: true });
+                } else {
+                  setStatusBusy(true);
+                  try {
+                    await setStatus(item, next);
+                  } finally {
+                    setStatusBusy(false);
+                  }
+                }
               }}
               options={TASK_STATUSES}
             />
@@ -729,10 +762,21 @@ export function ItemDetailModal() {
               <DateField value={reschedDate} onChange={setReschedDate} />
               <button
                 type="button"
+                disabled={moving || !reschedDate || reschedDate === item.date}
                 className="btn-secondary shrink-0"
-                onClick={() => reschedDate && reschedule(item, reschedDate).then((ok) => ok && toast('Rescheduled', { tone: 'success' }))}
+                onClick={async () => {
+                  if (!reschedDate || reschedDate === item.date || moving) return;
+                  setMoving(true);
+                  try {
+                    const ok = await reschedule(item, reschedDate);
+                    if (ok) toast('Rescheduled', { tone: 'success' });
+                  } finally {
+                    setMoving(false);
+                  }
+                }}
               >
-                Move
+                {moving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {moving ? 'Moving…' : 'Move'}
               </button>
             </div>
           </div>
@@ -811,7 +855,10 @@ export function ItemDetailModal() {
             </div>
             <form onSubmit={addSub} className="flex gap-2">
               <input className="field" value={subTitle} onChange={(e) => setSubTitle(e.target.value)} placeholder="Add a subtask…" />
-              <button type="submit" className="btn-secondary shrink-0"><Plus className="w-3.5 h-3.5" /> Add</button>
+              <button type="submit" disabled={addingSub || !subTitle.trim()} className="btn-secondary shrink-0">
+                {addingSub ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                {addingSub ? 'Adding…' : 'Add'}
+              </button>
             </form>
           </div>
         )}
