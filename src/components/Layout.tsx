@@ -5,7 +5,7 @@ import { Loader2, Plus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { computeNotifications } from '@/lib/notifications';
 import { fmtDate, today } from '@/lib/dates';
-import { saveSettings, useApp, useData, useSettings, useUser } from '@/lib/store';
+import { refresh, saveSettings, useApp, useData, useSettings, useUser } from '@/lib/store';
 import { toggleTheme, useTheme } from '@/lib/theme';
 import { ui, useUi } from '@/lib/ui';
 import { ItemDetailModal, QuickAddModal, RecurringEditorModal, TaskEditorModal } from './TaskModals';
@@ -133,6 +133,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const id = setInterval(() => setNotifTick((n) => n + 1), 60_000);
     return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let lastSync = Date.now();
+    const syncNow = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSync < 15_000) return;
+      lastSync = Date.now();
+      refresh();
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', syncNow);
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, 45_000);
+    return () => {
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', syncNow);
+      clearInterval(id);
+    };
   }, []);
 
   useEffect(() => {
