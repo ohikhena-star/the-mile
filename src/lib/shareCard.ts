@@ -417,153 +417,103 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, H: n
 }
 
 function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload: ShareCardPayload, dark: boolean): number {
-  const backdrop = dark ? '#09090b' : '#f4f4f6';
+  const backdrop = dark ? '#09090b' : '#f4f4f5';
   const cardBg = dark ? '#111114' : '#ffffff';
   const ink = dark ? '#fafafa' : '#18181b';
   const sub = dark ? '#a1a1aa' : '#71717a';
   const muted = dark ? '#52525b' : '#a1a1aa';
-  const border = dark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.08)';
-  const hairline = dark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
+  const border = dark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.07)';
 
-  const cx = 48;
-  const cy = 48;
-  const cw = W - 96;
-  const R = 56;
-  const bodyY = cy + 148;
+  const cx = 24;
+  const cy = 24;
+  const cw = W - 48;
+  const R = 52;
+  const bodyY = cy + 136;
 
   // Pre-measure title & items to compute exact, balanced card height
-  ctx.font = `800 54px ${FONT}`;
-  const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
+  ctx.font = `700 56px ${FONT}`;
+  const titleLines = wrapLines(ctx, payload.title, cw - 112, 2);
   const rawBullets = payload.bullets ?? [];
   const bullets =
     rawBullets.length > 0
       ? rawBullets.slice(0, 7)
       : [`${/completed/i.test(payload.badge) ? '✓' : '○'} ${payload.title}`];
   const extraCount = Math.max(0, rawBullets.length - 7);
-  const stats = payload.stats?.slice(0, 3) ?? [];
 
-  const eyebrowY = bodyY + 66;
-  const titleStartY = eyebrowY + 56;
-  const listStartY = titleStartY + titleLines.length * 64 + 14;
-  const listEndY = listStartY + (bullets.length - 1) * 68 + 20 + (extraCount > 0 ? 40 : 0);
-  const pillY = stats.length > 0 ? listEndY + 28 : listEndY;
-  const dividerY = stats.length > 0 ? pillY + 42 + 30 : listEndY + 28;
-  const footY = dividerY + 44;
-  const ch = footY + 38 - cy;
-  const H = cy + ch + 48;
+  const titleStartY = bodyY + 94;
+  const listStartY = titleStartY + titleLines.length * 66 + 18;
+  const listEndY = listStartY + (bullets.length - 1) * 64 + 18 + (extraCount > 0 ? 40 : 0);
+  const footY = listEndY + 56;
+  const ch = footY + 42 - cy;
+  const H = cy + ch + 24;
 
-  // Resize canvas to exact height before drawing
   ctx.canvas.height = H;
-
   ctx.fillStyle = backdrop;
   ctx.fillRect(0, 0, W, H);
 
-  const bodyH = ch - 148;
+  const bodyH = ch - 136;
 
-  // Outer card drop shadow
-  ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.7)' : 'rgba(24, 24, 27, 0.12)';
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 18;
-  roundRect(ctx, cx, cy, cw, ch, R);
-  ctx.fillStyle = dark ? '#1c1c20' : '#e4e4e7';
-  ctx.fill();
-  ctx.restore();
-
-  // Clip everything inside the outer rounded silhouette so edges are 100% smooth
+  // Clip everything inside the outer rounded silhouette
   ctx.save();
   roundRect(ctx, cx, cy, cw, ch, R);
   ctx.clip();
 
-  // Tactile gradient folder header band (extends behind bodyY for seamless overlap)
-  const headerGrad = ctx.createLinearGradient(cx, cy, cx + cw, bodyY + 60);
+  // Subtle gradient folder header band
+  const headerGrad = ctx.createLinearGradient(cx, cy, cx + cw, bodyY + 40);
   if (dark) {
     headerGrad.addColorStop(0, '#27272a');
-    headerGrad.addColorStop(0.5, '#1f1f23');
     headerGrad.addColorStop(1, '#18181b');
   } else {
-    headerGrad.addColorStop(0, '#d4d4d8');
-    headerGrad.addColorStop(0.5, '#e4e4e7');
+    headerGrad.addColorStop(0, '#e4e4e7');
     headerGrad.addColorStop(1, '#d4d4d8');
   }
   ctx.fillStyle = headerGrad;
-  ctx.fillRect(cx, cy, cw, 240);
-
-  // Subtle top sheen on folder header
-  const sheen = ctx.createRadialGradient(cx + cw * 0.35, cy, 10, cx + cw * 0.35, cy, cw * 0.65);
-  sheen.addColorStop(0, dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.55)');
-  sheen.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(cx, cy, cw, 240);
+  ctx.fillRect(cx, cy, cw, 220);
 
   // Top-left brand & subtitle
   ctx.textAlign = 'left';
   ctx.fillStyle = ink;
-  ctx.font = `700 28px ${FONT}`;
-  ctx.fillText('The Mile', cx + 48, cy + 64);
+  ctx.font = `600 26px ${FONT}`;
+  ctx.fillText('The Mile', cx + 52, cy + 58);
 
   ctx.fillStyle = dark ? '#a1a1aa' : '#52525b';
-  ctx.font = `500 22px ${FONT}`;
+  ctx.font = `400 21px ${FONT}`;
   const topSub = payload.subtitle || '2027 Personal OS';
-  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 48, cy + 98);
+  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 52, cy + 90);
 
   // Top-right frosted pill
-  ctx.font = `600 22px ${FONT}`;
+  ctx.font = `600 21px ${FONT}`;
   const badgeText = payload.badge;
-  const badgeW = Math.max(112, ctx.measureText(badgeText).width + 44);
-  roundRect(ctx, cx + cw - 48 - badgeW, cy + 44, badgeW, 48, 24);
+  const badgeW = Math.max(104, ctx.measureText(badgeText).width + 42);
+  roundRect(ctx, cx + cw - 52 - badgeW, cy + 40, badgeW, 44, 22);
   ctx.fillStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.65)';
   ctx.fill();
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
-  ctx.fillText(badgeText, cx + cw - 48 - badgeW / 2, cy + 76);
+  ctx.fillText(badgeText, cx + cw - 52 - badgeW / 2, cy + 69);
 
-  // Seamless overlapping inner sheet
-  ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0,0,0,0.45)' : 'rgba(24,24,27,0.08)';
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = -6;
+  // Clean overlapping inner sheet (no smudge shadow)
   roundRect(ctx, cx, bodyY, cw, bodyH + R, R);
   ctx.fillStyle = cardBg;
   ctx.fill();
-  ctx.restore();
 
-  // Crisp 1px top highlight along inner sheet curve
-  roundRect(ctx, cx, bodyY, cw, bodyH + R, R);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.9)';
-  ctx.stroke();
-
-  // Eyebrow + Hero Title inside inner sheet
+  // Hero Title inside inner sheet (clean hierarchy, no redundant eyebrow)
   ctx.textAlign = 'left';
-  ctx.fillStyle = muted;
-  ctx.font = `700 18px ${FONT}`;
-  ctx.fillText(payload.kind === 'note' ? 'REFLECTION & NOTE' : 'TASK CHECKLIST', cx + 52, eyebrowY);
-
   let y = titleStartY;
   ctx.fillStyle = ink;
-  ctx.font = `800 54px ${FONT}`;
+  ctx.font = `700 56px ${FONT}`;
   for (const line of titleLines) {
-    ctx.fillText(line, cx + 52, y);
-    y += 64;
+    ctx.fillText(line, cx + 56, y);
+    y += 66;
   }
 
-  // Checklist rows with subtle hairline dividers
+  // Clean checklist rows (no dividing lines)
   y = listStartY;
-  bullets.forEach((raw, idx) => {
+  for (const raw of bullets) {
     const isDone = raw.startsWith('✓') || raw.startsWith('[x]');
     const label = raw.replace(/^(✓|○|\[x\]|\[ \])\s*/i, '').trim();
 
-    if (idx > 0) {
-      ctx.strokeStyle = hairline;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(cx + 52, y - 42);
-      ctx.lineTo(cx + cw - 52, y - 42);
-      ctx.stroke();
-    }
-
-    const circleX = cx + 70;
+    const circleX = cx + 74;
     const circleY = y - 10;
     const r = 17;
 
@@ -588,54 +538,26 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload
     }
 
     ctx.fillStyle = isDone ? ink : sub;
-    ctx.font = `${isDone ? '600' : '400'} 28px ${FONT}`;
-    const textLine = wrapLines(ctx, label, cw - 168, 1)[0] ?? '';
-    ctx.fillText(textLine, cx + 108, y);
-    y += 68;
-  });
+    ctx.font = `${isDone ? '600' : '400'} 29px ${FONT}`;
+    const textLine = wrapLines(ctx, label, cw - 172, 1)[0] ?? '';
+    ctx.fillText(textLine, cx + 112, y);
+    y += 64;
+  }
 
   if (extraCount > 0) {
     ctx.fillStyle = muted;
     ctx.font = `500 22px ${FONT}`;
-    ctx.fillText(`+${extraCount} more`, cx + 108, y - 14);
+    ctx.fillText(`+${extraCount} more`, cx + 112, y - 10);
   }
 
-  // Compact metadata pills cleanly spaced below list
-  if (stats.length > 0) {
-    let px = cx + 52;
-    for (const st of stats) {
-      const txt = `${st.label}: ${st.value}`;
-      ctx.font = `600 20px ${FONT}`;
-      const pw = ctx.measureText(txt).width + 34;
-      if (px + pw > cx + cw - 52) break;
-      roundRect(ctx, px, pillY, pw, 42, 21);
-      ctx.fillStyle = dark ? '#18181b' : '#f4f4f5';
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = border;
-      ctx.stroke();
-      ctx.fillStyle = sub;
-      ctx.fillText(txt, px + 17, pillY + 27);
-      px += pw + 12;
-    }
-  }
-
-  // Footer divider + brand mark
-  ctx.strokeStyle = hairline;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(cx + 52, dividerY);
-  ctx.lineTo(cx + cw - 52, dividerY);
-  ctx.stroke();
-
+  // Minimal footer
   ctx.fillStyle = muted;
   ctx.font = `500 20px ${FONT}`;
-  ctx.fillText('the-mile-bice.vercel.app', cx + 52, footY);
-  drawMileMark(ctx, cx + cw - 86, footY - 24, 34, ink, dark ? '#09090b' : '#ffffff');
+  ctx.fillText('the-mile-bice.vercel.app', cx + 56, footY);
+  drawMileMark(ctx, cx + cw - 90, footY - 24, 34, ink, dark ? '#09090b' : '#ffffff');
 
-  ctx.restore(); // end outer silhouette clip
+  ctx.restore();
 
-  // Outer crisp 1px border
   roundRect(ctx, cx, cy, cw, ch, R);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = border;

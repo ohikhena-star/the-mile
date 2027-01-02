@@ -63,7 +63,7 @@ export function ShareCardModal({
           </div>
 
           {previewUrl && (
-            <div className="rounded-2xl overflow-hidden border border-line max-w-[300px] mx-auto shadow-card">
+            <div className="rounded-3xl overflow-hidden max-w-[310px] mx-auto shadow-card">
               <img src={previewUrl} alt={payload.title} className="w-full h-auto block" />
             </div>
           )}
