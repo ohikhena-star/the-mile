@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Flame, Share2 } from 'lucide-react';
+import { ShareCardModal } from './ShareCardModal';
 import { addDaysStr, fmtDate, rangeDays, today, weekStart } from '@/lib/dates';
-import { shareContent } from '@/lib/share';
+import type { ShareCardPayload } from '@/lib/shareCard';
 import { useData } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 
@@ -32,6 +33,7 @@ export function CelebrationCard() {
   const data = useData();
   const [stepIdx, setStepIdx] = useState(0);
   const [burst, setBurst] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
 
   const len = c ? Math.min(3, Math.max(1, c.doneCount)) : 0;
   const steps = c ? Array.from({ length: len }, (_, i) => c.doneCount - len + 1 + i) : [];
@@ -193,10 +195,18 @@ export function CelebrationCard() {
           <button
             type="button"
             onClick={() =>
-              shareContent(
-                `The Mile — ${c.doneCount} ${c.doneCount === 1 ? 'task' : 'tasks'} done!`,
-                `Completed "${c.title}" (${streak}-day streak on The Mile).`,
-              )
+              setSharePayload({
+                kind: 'win',
+                badge: 'Daily win',
+                title: `${c.doneCount} ${c.doneCount === 1 ? 'Task' : 'Tasks'} Done!`,
+                subtitle: c.title,
+                stats: [
+                  { label: 'Today', value: `${c.doneCount}` },
+                  { label: 'Streak', value: `${streak}d` },
+                  { label: 'This week', value: `${weekDays.filter((d) => d.done).length}/7` },
+                ],
+                textFallback: `Completed "${c.title}" — ${c.doneCount} ${c.doneCount === 1 ? 'task' : 'tasks'} done (${streak}-day streak on The Mile).`,
+              })
             }
             className="h-11 px-4 rounded-full bg-muted text-ink text-xs font-semibold hover:bg-line/70 transition inline-flex items-center gap-1.5 shrink-0"
           >
@@ -211,6 +221,7 @@ export function CelebrationCard() {
           </button>
         </div>
       </div>
+      <ShareCardModal payload={sharePayload} onClose={() => setSharePayload(null)} />
     </div>
   );
 }

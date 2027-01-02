@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, CalendarPlus, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
+import { ShareCardModal } from './ShareCardModal';
 import { Select } from './Select';
 import { DateField, TimeField } from './DateTimePickers';
 import { getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
 import { suggestSubtasks } from '@/lib/goalPlan';
 import { downloadReminderIcs } from '@/lib/ics';
-import { shareContent } from '@/lib/share';
+import type { ShareCardPayload } from '@/lib/shareCard';
 import { findItem, subtasksOf } from '@/lib/items';
 import { duplicateTask, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
 import { REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
@@ -507,6 +508,7 @@ export function ItemDetailModal() {
   const [reschedDate, setReschedDate] = useState('');
   const [subTitle, setSubTitle] = useState('');
   const [breaking, setBreaking] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
 
   useEffect(() => {
     if (item) setReschedDate(item.date);
@@ -747,10 +749,21 @@ export function ItemDetailModal() {
             <button
               type="button"
               onClick={() =>
-                shareContent(
-                  item.title,
-                  `${item.date ? `Due: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}${subs.length ? `\nSubtasks:\n${subs.map((s) => `- [${s.status === 'completed' ? 'x' : ' '}] ${s.title}`).join('\n')}` : ''}`.trim() || item.category,
-                )
+                setSharePayload({
+                  kind: 'task',
+                  badge: item.status === 'completed' ? 'Task completed' : 'Task',
+                  title: item.title,
+                  subtitle: item.date ? `Scheduled: ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : 'Unscheduled',
+                  stats: [
+                    { label: 'Category', value: item.category },
+                    { label: 'Priority', value: label(PRIORITIES, item.priority) },
+                    ...(subs.length > 0
+                      ? [{ label: 'Subtasks', value: `${subs.filter((s) => s.status === 'completed').length}/${subs.length}` }]
+                      : []),
+                  ],
+                  bullets: subs.map((s) => `${s.status === 'completed' ? '✓' : '○'} ${s.title}`),
+                  textFallback: `${item.title}${item.date ? ` · Due ${fmtDate(item.date, 'EEE, d MMM yyyy')}` : ''}${subs.length ? `\nSubtasks:\n${subs.map((s) => `- [${s.status === 'completed' ? 'x' : ' '}] ${s.title}`).join('\n')}` : ''}`,
+                })
               }
               className="btn-ghost text-xs"
             >
@@ -775,6 +788,7 @@ export function ItemDetailModal() {
           )}
         </div>
       </div>
+      <ShareCardModal payload={sharePayload} onClose={() => setSharePayload(null)} />
     </Modal>
   );
 }

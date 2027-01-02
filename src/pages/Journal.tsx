@@ -3,9 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { ArrowLeft, Check, Edit3, Loader2, MessageSquarePlus, Plus, Search, Share2, Square, Trash2, X } from 'lucide-react';
 import { NoteEditor, noteStyleClasses, sanitizeNoteHtml } from '@/components/NoteEditor';
+import { ShareCardModal } from '@/components/ShareCardModal';
 import { Badge, EmptyState, PageHeader, Tabs } from '@/components/ui';
 import { fmtDate, today } from '@/lib/dates';
-import { shareContent, stripHtml } from '@/lib/share';
+import { stripHtml } from '@/lib/share';
+import type { ShareCardPayload } from '@/lib/shareCard';
 import { JOURNAL_KINDS, journalKind, reflectionKind, type JournalKind } from '@/lib/prompts';
 import { db, toast, useData } from '@/lib/store';
 import { ui } from '@/lib/ui';
@@ -24,6 +26,7 @@ export function Journal() {
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
   const promptRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -189,12 +192,21 @@ export function Journal() {
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={() =>
-                  shareContent(
-                    editor.title?.trim() || kindMeta.label,
-                    `${editor.answers?.__subtitle ? `${editor.answers.__subtitle}\n\n` : ''}${stripHtml(editor.body ?? '')}`.trim(),
-                  )
-                }
+                onClick={() => {
+                  const plain = stripHtml(editor.body ?? '');
+                  setSharePayload({
+                    kind: 'note',
+                    badge: kindMeta.label,
+                    title: editor.title?.trim() || kindMeta.label,
+                    subtitle: editor.answers?.__subtitle || fmtDate(editor.period_date || today(), 'EEE, d MMM yyyy'),
+                    bullets: plain
+                      .split(/\n+/)
+                      .map((l) => l.trim())
+                      .filter(Boolean)
+                      .slice(0, 5),
+                    textFallback: `${editor.title?.trim() || kindMeta.label}\n${editor.answers?.__subtitle ? `${editor.answers.__subtitle}\n` : ''}\n${plain}`.trim(),
+                  });
+                }}
                 disabled={savingNote}
                 className="w-9 h-9 rounded-full bg-canvas border border-line text-sub hover:text-ink hover:bg-muted transition flex items-center justify-center"
                 aria-label="Share note"
@@ -379,6 +391,7 @@ export function Journal() {
             </button>
           </div>
         </div>
+        <ShareCardModal payload={sharePayload} onClose={() => setSharePayload(null)} />
       </form>
     );
   }

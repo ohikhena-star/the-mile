@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Flame, Loader2, Plus, Share2, Trash2 } from 'lucide-react';
 import { Badge, CheckCircle, Modal, PageHeader, ProgressBar } from '@/components/ui';
+import { ShareCardModal } from '@/components/ShareCardModal';
 import { Select } from '@/components/Select';
 import { DateField } from '@/components/DateTimePickers';
 import { getCategories, catMeta } from '@/lib/constants';
 import { MONTHS, addDaysStr, daysInMonthOf, fmtDate, monthRange, rangeDays, today, weekStart } from '@/lib/dates';
-import { shareContent } from '@/lib/share';
+import type { ShareCardPayload } from '@/lib/shareCard';
 import { habitLogMap, habitScheduled, habitStreaks, habitStats } from '@/lib/stats';
 import { db, toast, useData, useSettings } from '@/lib/store';
 import { ui } from '@/lib/ui';
@@ -19,6 +20,7 @@ export function Habits() {
   const [monthCursor, setMonthCursor] = useState(Number(t.slice(5, 7)));
   const [modal, setModal] = useState(false);
   const [savingHabit, setSavingHabit] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareCardPayload | null>(null);
   const [form, setForm] = useState({ name: '', icon: '✨', category: 'personal', start_date: t, target_days: [0, 1, 2, 3, 4, 5, 6] as number[] });
 
   const habits = useMemo(() => data.habits.filter((h) => !h.archived).sort((a, b) => a.sort - b.sort), [data.habits]);
@@ -228,10 +230,18 @@ export function Habits() {
                 <button
                   type="button"
                   onClick={() =>
-                    shareContent(
-                      `${activeHabit.icon || '🔥'} ${activeHabit.name} — ${streaks.current}-day streak!`,
-                      `Current streak: ${streaks.current} days\nBest streak: ${streaks.best} days\nTotal check-ins: ${streaks.total} (${mStat.pct}% this month on The Mile)`,
-                    )
+                    setSharePayload({
+                      kind: 'streak',
+                      badge: 'Habit streak',
+                      title: `${activeHabit.icon || '🔥'} ${activeHabit.name}`,
+                      subtitle: `${MONTHS[monthCursor - 1]} consistency: ${mStat.pct}% (${mStat.done}/${mStat.scheduled})`,
+                      stats: [
+                        { label: 'Current', value: `${streaks.current}d` },
+                        { label: 'Best', value: `${streaks.best}d` },
+                        { label: 'Check-ins', value: `${streaks.total}` },
+                      ],
+                      textFallback: `${activeHabit.icon || '🔥'} ${activeHabit.name} — ${streaks.current}-day streak (Best: ${streaks.best}d, Total: ${streaks.total}) on The Mile.`,
+                    })
                   }
                   className="btn-secondary text-xs shrink-0"
                   title="Share streak"
@@ -357,6 +367,8 @@ export function Habits() {
           </div>
         </form>
       </Modal>
+
+      <ShareCardModal payload={sharePayload} onClose={() => setSharePayload(null)} />
     </div>
   );
 }
