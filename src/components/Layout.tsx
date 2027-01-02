@@ -165,12 +165,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       refresh().catch(() => undefined);
     };
     window.addEventListener('focus', syncNow);
+    window.addEventListener('online', syncNow);
     document.addEventListener('visibilitychange', syncNow);
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') refresh().catch(() => undefined);
     }, 45_000);
     return () => {
       window.removeEventListener('focus', syncNow);
+      window.removeEventListener('online', syncNow);
       document.removeEventListener('visibilitychange', syncNow);
       clearInterval(id);
     };

@@ -6,26 +6,57 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response;
+const RETRY_DELAYS_MS = [400, 1100];
+const REQUEST_TIMEOUT_MS = 12_000;
+
+async function fetchOnce(method: string, path: string, body?: unknown): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
   try {
-    res = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'x-os27': '1' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: ctrl.signal,
     });
-  } catch {
-    throw new ApiError(0, 'Network error — check your connection and try again.');
+  } finally {
+    clearTimeout(timer);
   }
-  let payload: any = null;
-  try {
-    payload = await res.json();
-  } catch {
-    /* empty */
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const canRetry = method === 'GET';
+  const maxAttempts = canRetry ? RETRY_DELAYS_MS.length + 1 : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let res: Response;
+    try {
+      res = await fetchOnce(method, path, body);
+    } catch {
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+        continue;
+      }
+      throw new ApiError(0, 'Network error — check your connection and try again.');
+    }
+
+    if (canRetry && (res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts - 1) {
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+      continue;
+    }
+
+    let payload: any = null;
+    try {
+      payload = await res.json();
+    } catch {
+      /* empty */
+    }
+    if (!res.ok) throw new ApiError(res.status, payload?.error ?? `Request failed (${res.status})`);
+    return payload as T;
   }
-  if (!res.ok) throw new ApiError(res.status, payload?.error ?? `Request failed (${res.status})`);
-  return payload as T;
+
+  throw new ApiError(0, 'Network error — check your connection and try again.');
 }
 
 export const api = {

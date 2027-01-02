@@ -75,23 +75,66 @@ function normalise(data: Partial<Data>): Data {
   return out;
 }
 
+const CACHE_KEY = 'os27_bootstrap_cache_v1';
+
+function readBootstrapCache(): { user: User; data: Data } | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { user?: User; data?: Partial<Data> };
+    if (!parsed?.user?.id || !parsed.data) return null;
+    return { user: parsed.user, data: normalise(parsed.data) };
+  } catch {
+    return null;
+  }
+}
+
+function writeBootstrapCache(user: User, data: Data) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ user, data, cachedAt: Date.now() }));
+  } catch {
+    /* ignore quota errors */
+  }
+}
+
+function clearBootstrapCache() {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(CACHE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function loadSession() {
+  const cached = readBootstrapCache();
+  if (cached) {
+    setActiveCategories(cached.user?.settings?.customCategories);
+    appStore.set((st) => ({ ...st, status: 'ready', user: cached.user, data: cached.data, error: undefined }));
+  }
   try {
     const s = await api.status();
     if (!s.user) {
-      appStore.set((st) => ({ ...st, status: 'anon', needsSetup: !s.hasUser, user: null }));
+      clearBootstrapCache();
+      appStore.set((st) => ({ ...st, status: 'anon', needsSetup: !s.hasUser, user: null, data: emptyData() }));
       return;
     }
     await refresh();
   } catch (e) {
-    appStore.set((st) => ({ ...st, status: 'error', error: (e as Error).message }));
+    if (!cached) {
+      appStore.set((st) => ({ ...st, status: 'error', error: (e as Error).message }));
+    }
   }
 }
 
 export async function refresh() {
   const b = await api.bootstrap();
+  const data = normalise(b.data);
   setActiveCategories(b.user?.settings?.customCategories);
-  appStore.set((st) => ({ ...st, status: 'ready', user: b.user, data: normalise(b.data) }));
+  writeBootstrapCache(b.user, data);
+  appStore.set((st) => ({ ...st, status: 'ready', user: b.user, data, error: undefined }));
 }
 
 export function signedIn(user: User) {
@@ -101,6 +144,7 @@ export function signedIn(user: User) {
 }
 
 export async function signOut() {
+  clearBootstrapCache();
   await api.logout().catch(() => undefined);
   setActiveCategories([]);
   appStore.set({ status: 'anon', needsSetup: false, user: null, data: emptyData(), saving: 0 });
