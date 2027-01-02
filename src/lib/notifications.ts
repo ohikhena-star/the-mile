@@ -55,20 +55,44 @@ export function computeNotifications(data: Data, settings: Settings): AppNotific
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const out: AppNotification[] = [];
 
-  // 1. Upcoming timed tasks today
+  // 1. Upcoming & almost-due timed tasks today
   if (r.tasks) {
+    const lead = r.leadMinutes || 15;
     for (const item of agenda(data, t, t)) {
-      if (!isOpen(item.status) || !item.startTime) continue;
-      const m = timeToMinutes(item.startTime);
-      if (m !== null && m >= nowMin && m - nowMin <= (r.leadMinutes || 15)) {
-        out.push({
-          id: `task:${item.key}:${t}`,
-          kind: 'task',
-          title: item.title,
-          detail: `Starts at ${fmtTime(item.startTime)}`,
-          route: '/tasks',
-          urgent: true,
-        });
+      if (!isOpen(item.status)) continue;
+      if (item.startTime) {
+        const m = timeToMinutes(item.startTime);
+        if (m !== null && m >= nowMin && m - nowMin <= lead) {
+          const minsLeft = m - nowMin;
+          out.push({
+            id: `task:${item.key}:${t}`,
+            kind: 'task',
+            title: minsLeft === 0 ? `Starting now: ${item.title}` : `Starting soon: ${item.title}`,
+            detail:
+              minsLeft === 0
+                ? `Scheduled for ${fmtTime(item.startTime)} — time to dive in.`
+                : `Starts in ${minsLeft} min (${fmtTime(item.startTime)}) — get ready.`,
+            route: '/tasks',
+            urgent: true,
+          });
+        }
+      }
+      if (item.endTime) {
+        const endM = timeToMinutes(item.endTime);
+        if (endM !== null && endM >= nowMin && endM - nowMin <= lead) {
+          const minsLeft = endM - nowMin;
+          out.push({
+            id: `ending:${item.key}:${t}`,
+            kind: 'task',
+            title: `Almost due: ${item.title}`,
+            detail:
+              minsLeft === 0
+                ? `Scheduled to wrap up at ${fmtTime(item.endTime)} — still open in case you forgot.`
+                : `${minsLeft} min left (ends ${fmtTime(item.endTime)}) — quick nudge in case you forgot.`,
+            route: '/tasks',
+            urgent: true,
+          });
+        }
       }
     }
   }
@@ -82,8 +106,13 @@ export function computeNotifications(data: Data, settings: Settings): AppNotific
         out.push({
           id: `deadline:${task.id}:${task.due_date}`,
           kind: 'deadline',
-          title: `Due: ${task.title}`,
-          detail: task.due_date === t ? 'Due today' : `Due ${fmtDate(task.due_date)}`,
+          title: task.due_date === t ? `Due today: ${task.title}` : `Coming up: ${task.title}`,
+          detail:
+            task.due_date === t
+              ? task.end_time
+                ? `Due by ${fmtTime(task.end_time)} — still open on your list.`
+                : 'Still open today — quick nudge in case you forgot.'
+              : `Due ${fmtDate(task.due_date)} — stay ahead of it.`,
           route: '/tasks',
           urgent: task.due_date === t,
         });
@@ -100,7 +129,7 @@ export function computeNotifications(data: Data, settings: Settings): AppNotific
         out.push({
           id: `habits:${t}`,
           kind: 'habit',
-          title: `${pending.length} habit${pending.length > 1 ? 's' : ''} remaining today`,
+          title: `Keep your streak alive (${pending.length} left)`,
           detail: pending.map((h) => h.name).join(', '),
           route: '/habits',
         });
