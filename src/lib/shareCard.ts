@@ -105,30 +105,32 @@ function drawFlameIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, si
 }
 
 function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: number, payload: ShareCardPayload, dark: boolean) {
-  const backdrop = dark ? '#09090b' : '#f4f4f5';
   const cardBg = dark ? '#18181b' : '#ffffff';
   const cardBorder = dark ? '#27272a' : 'rgba(24,24,27,0.08)';
   const ink = dark ? '#fafafa' : '#18181b';
   const sub = dark ? '#a1a1aa' : '#71717a';
   const mutedBg = dark ? '#27272a' : '#f4f4f5';
+  const notchBg = dark ? '#09090b' : '#e4e4e7';
 
-  const cx = 40;
-  const cy = 96;
-  const cw = W - 80;
-  const R = 56;
+  const cx = 0;
+  const cy = 0;
+  const cw = W;
 
   // Pre-measure title & subtitle to compute exact compact height
   ctx.font = `800 54px ${FONT}`;
-  const titleLines = wrapLines(ctx, payload.title, cw - 104, 2);
+  const titleLines = wrapLines(ctx, payload.title, cw - 112, 2);
   let subLines: string[] = [];
   if (payload.subtitle) {
     ctx.font = `500 28px ${FONT}`;
-    subLines = wrapLines(ctx, payload.subtitle, cw - 112, 2);
+    subLines = wrapLines(ctx, payload.subtitle, cw - 120, 2);
   }
   const hasWeek = (payload.weekDays?.length ?? 0) > 0;
   const hasStats = !hasWeek && (payload.stats?.length ?? 0) > 0;
 
-  const eyebrowY = cy + 114;
+  const sealR = 64;
+  const sealX = W / 2;
+  const sealY = 98;
+  const eyebrowY = sealY + sealR + 48;
   const titleStartY = eyebrowY + 56;
   const medY = titleStartY + titleLines.length * 64 + 12;
   const medSize = 184;
@@ -137,33 +139,16 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: 
   const dividerY = pillY + 42;
   const stripY = dividerY + 38;
   const stripEndY = hasWeek ? stripY + 96 : hasStats ? stripY + 110 : stripY;
-  const footY = stripEndY + 42;
-  const ch = footY + 30 - cy;
-  const H = cy + ch + 36;
+  const footY = stripEndY + 44;
+  const ch = footY + 40;
+  const H = ch;
 
   ctx.canvas.height = H;
-
-  // Outer canvas backdrop
-  ctx.fillStyle = backdrop;
+  ctx.fillStyle = cardBg;
   ctx.fillRect(0, 0, W, H);
 
-  const notchY = cy + ch * 0.54;
-  const notchR = 28;
-
-  // Soft outer shadow
-  ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.65)' : 'rgba(24, 24, 27, 0.12)';
-  ctx.shadowBlur = 48;
-  ctx.shadowOffsetY = 20;
-  roundRect(ctx, cx, cy, cw, ch, R);
-  ctx.fillStyle = cardBg;
-  ctx.fill();
-  ctx.restore();
-
-  // Clip inner orbit lines & side notches to the card silhouette (matches overflow-hidden)
-  ctx.save();
-  roundRect(ctx, cx, cy, cw, ch, R);
-  ctx.clip();
+  const notchY = ch * 0.54;
+  const notchR = 26;
 
   // Inner geometric orbit lines
   const orbitX = W / 2;
@@ -182,45 +167,24 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: 
   ctx.restore();
 
   ctx.beginPath();
-  ctx.moveTo(orbitX, cy + 30);
+  ctx.moveTo(orbitX, 30);
   ctx.lineTo(orbitX, dividerY - 12);
-  ctx.moveTo(cx + 48, orbitY);
-  ctx.lineTo(cx + cw - 48, orbitY);
+  ctx.moveTo(48, orbitY);
+  ctx.lineTo(cw - 48, orbitY);
   ctx.stroke();
 
-  // Side ticket notches (clipped inside card, matching CelebrationCard)
-  for (const nx of [cx, cx + cw]) {
+  // Side ticket notches
+  for (const nx of [0, cw]) {
     ctx.beginPath();
     ctx.arc(nx, notchY, notchR, 0, Math.PI * 2);
-    ctx.fillStyle = backdrop;
+    ctx.fillStyle = notchBg;
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = cardBorder;
     ctx.stroke();
   }
-  ctx.restore();
 
-  // Card border
-  roundRect(ctx, cx, cy, cw, ch, R);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = cardBorder;
-  ctx.stroke();
-
-  // Top overlapping circular seal
-  const sealR = 68;
-  const sealX = W / 2;
-  const sealY = cy;
-
-  ctx.save();
-  ctx.shadowColor = dark ? 'rgba(0,0,0,0.5)' : 'rgba(24,24,27,0.14)';
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetY = 8;
-  ctx.beginPath();
-  ctx.arc(sealX, sealY, sealR + 8, 0, Math.PI * 2);
-  ctx.fillStyle = cardBg;
-  ctx.fill();
-  ctx.restore();
-
+  // Top circular seal
   ctx.beginPath();
   ctx.arc(sealX, sealY, sealR, 0, Math.PI * 2);
   ctx.fillStyle = ink;
@@ -390,18 +354,16 @@ function drawCollectibleBadgeCard(ctx: CanvasRenderingContext2D, W: number, _H: 
 }
 
 function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload: ShareCardPayload, dark: boolean): number {
-  const backdrop = dark ? '#09090b' : '#f4f4f5';
   const cardBg = dark ? '#111114' : '#ffffff';
   const ink = dark ? '#fafafa' : '#18181b';
   const sub = dark ? '#a1a1aa' : '#71717a';
   const muted = dark ? '#52525b' : '#a1a1aa';
-  const border = dark ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.07)';
 
-  const cx = 24;
-  const cy = 24;
-  const cw = W - 48;
-  const R = 52;
-  const bodyY = cy + 136;
+  const cx = 0;
+  const cy = 0;
+  const cw = W;
+  const R = 48;
+  const bodyY = 148;
 
   // Pre-measure title & items to compute exact, balanced card height
   ctx.font = `700 56px ${FONT}`;
@@ -417,22 +379,13 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload
   const listStartY = titleStartY + titleLines.length * 66 + 18;
   const listEndY = listStartY + (bullets.length - 1) * 64 + 18 + (extraCount > 0 ? 40 : 0);
   const footY = listEndY + 56;
-  const ch = footY + 42 - cy;
-  const H = cy + ch + 24;
+  const ch = footY + 46;
+  const H = ch;
 
   ctx.canvas.height = H;
-  ctx.fillStyle = backdrop;
-  ctx.fillRect(0, 0, W, H);
 
-  const bodyH = ch - 136;
-
-  // Clip everything inside the outer rounded silhouette
-  ctx.save();
-  roundRect(ctx, cx, cy, cw, ch, R);
-  ctx.clip();
-
-  // Subtle gradient folder header band
-  const headerGrad = ctx.createLinearGradient(cx, cy, cx + cw, bodyY + 40);
+  // Subtle gradient folder header band (edge-to-edge, no outer third background)
+  const headerGrad = ctx.createLinearGradient(0, 0, cw, bodyY + 40);
   if (dark) {
     headerGrad.addColorStop(0, '#27272a');
     headerGrad.addColorStop(1, '#18181b');
@@ -441,32 +394,32 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload
     headerGrad.addColorStop(1, '#d4d4d8');
   }
   ctx.fillStyle = headerGrad;
-  ctx.fillRect(cx, cy, cw, 220);
+  ctx.fillRect(0, 0, cw, 220);
 
   // Top-left brand & subtitle
   ctx.textAlign = 'left';
   ctx.fillStyle = ink;
   ctx.font = `600 26px ${FONT}`;
-  ctx.fillText('The Mile', cx + 52, cy + 58);
+  ctx.fillText('The Mile', cx + 52, cy + 62);
 
   ctx.fillStyle = dark ? '#a1a1aa' : '#52525b';
   ctx.font = `400 21px ${FONT}`;
   const topSub = payload.subtitle || '2027 Personal OS';
-  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 52, cy + 90);
+  ctx.fillText(wrapLines(ctx, topSub, cw - 320, 1)[0] ?? '', cx + 52, cy + 94);
 
   // Top-right frosted pill
   ctx.font = `600 21px ${FONT}`;
   const badgeText = payload.badge;
   const badgeW = Math.max(104, ctx.measureText(badgeText).width + 42);
-  roundRect(ctx, cx + cw - 52 - badgeW, cy + 40, badgeW, 44, 22);
+  roundRect(ctx, cw - 52 - badgeW, cy + 44, badgeW, 44, 22);
   ctx.fillStyle = dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.65)';
   ctx.fill();
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
-  ctx.fillText(badgeText, cx + cw - 52 - badgeW / 2, cy + 69);
+  ctx.fillText(badgeText, cw - 52 - badgeW / 2, cy + 73);
 
-  // Clean overlapping inner sheet (no smudge shadow)
-  roundRect(ctx, cx, bodyY, cw, bodyH + R, R);
+  // Clean overlapping inner sheet
+  roundRect(ctx, 0, bodyY, cw, ch - bodyY + R, R);
   ctx.fillStyle = cardBg;
   ctx.fill();
 
@@ -527,14 +480,8 @@ function drawStackedFolderCard(ctx: CanvasRenderingContext2D, W: number, payload
   ctx.fillStyle = muted;
   ctx.font = `500 20px ${FONT}`;
   ctx.fillText('the-mile-bice.vercel.app', cx + 56, footY);
-  drawMileMark(ctx, cx + cw - 90, footY - 24, 34, ink, dark ? '#09090b' : '#ffffff');
+  drawMileMark(ctx, cw - 90, footY - 24, 34, ink, dark ? '#09090b' : '#ffffff');
 
-  ctx.restore();
-
-  roundRect(ctx, cx, cy, cw, ch, R);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = border;
-  ctx.stroke();
   return H;
 }
 
