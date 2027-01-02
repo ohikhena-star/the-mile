@@ -362,6 +362,7 @@ export function TaskEditorModal() {
 export function RecurringEditorModal() {
   const rec = useUi((s) => s.editRecurring);
   const data = useData();
+  const settings = useSettings();
   const [form, setForm] = useState<Record<string, any>>({});
   const [busy, setBusy] = useState(false);
 
@@ -415,12 +416,18 @@ export function RecurringEditorModal() {
           <label className="label">Title</label>
           <input className="field font-medium" required value={form.title ?? ''} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div>
+          <label className="label">Description</label>
+          <textarea rows={2} className="field resize-none" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label className="label">Category</label>
+            <Select value={form.category ?? 'personal'} onChange={(v) => setForm({ ...form, category: v })} options={getCategories(settings?.customCategories).map((c) => ({ value: c.value, label: c.label }))} />
+          </div>
           <div>
             <label className="label">Frequency</label>
-            <select className="field" value={form.freq ?? 'daily'} onChange={(e) => setForm({ ...form, freq: e.target.value })}>
-              {(Object.keys(FREQ_LABEL) as Freq[]).map((f) => <option key={f} value={f}>{FREQ_LABEL[f]}</option>)}
-            </select>
+            <Select value={form.freq ?? 'daily'} onChange={(v) => setForm({ ...form, freq: v })} options={(Object.keys(FREQ_LABEL) as Freq[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))} />
           </div>
           <div>
             <label className="label">Every N</label>
@@ -428,9 +435,7 @@ export function RecurringEditorModal() {
           </div>
           <div>
             <label className="label">Priority</label>
-            <select className="field" value={form.priority ?? 'medium'} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
-              {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-            </select>
+            <Select value={form.priority ?? 'medium'} onChange={(v) => setForm({ ...form, priority: v })} options={PRIORITIES} />
           </div>
         </div>
         {(form.freq === 'weekly' || form.freq === 'custom') && (
@@ -445,7 +450,7 @@ export function RecurringEditorModal() {
                     key={d}
                     type="button"
                     onClick={() => setForm({ ...form, weekdays: active ? days.filter((x) => x !== i) : [...days, i] })}
-                    className={`px-3 py-1 rounded-full text-xs border ${active ? 'bg-ink text-surface border-ink' : 'bg-canvas text-sub border-line'}`}
+                    className={`px-3 py-1 rounded-full text-xs border transition ${active ? 'bg-ink text-surface border-ink' : 'bg-canvas text-sub border-line hover:text-ink'}`}
                   >
                     {d}
                   </button>
@@ -457,28 +462,25 @@ export function RecurringEditorModal() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div>
             <label className="label">Start date</label>
-            <input type="date" className="field" value={form.start_date ?? ''} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+            <DateField value={form.start_date ?? ''} onChange={(v) => setForm({ ...form, start_date: v })} />
           </div>
           <div>
             <label className="label">End date</label>
-            <input type="date" className="field" value={form.end_date ?? ''} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+            <DateField value={form.end_date ?? ''} onChange={(v) => setForm({ ...form, end_date: v })} />
           </div>
           <div>
             <label className="label">Start time</label>
-            <input type="time" className="field" value={form.start_time ?? ''} onChange={(e) => setForm({ ...form, start_time: e.target.value })} />
+            <TimeField value={form.start_time ?? ''} onChange={(v) => setForm({ ...form, start_time: v })} />
           </div>
           <div>
             <label className="label">End time</label>
-            <input type="time" className="field" value={form.end_time ?? ''} onChange={(e) => setForm({ ...form, end_time: e.target.value })} />
+            <TimeField value={form.end_time ?? ''} onChange={(v) => setForm({ ...form, end_time: v })} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="label">Goal</label>
-            <select className="field" value={form.goal_id ?? ''} onChange={(e) => setForm({ ...form, goal_id: e.target.value })}>
-              <option value="">None</option>
-              {data.goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
-            </select>
+            <Select value={form.goal_id ?? ''} onChange={(v) => setForm({ ...form, goal_id: v })} options={[{ value: '', label: 'None' }, ...data.goals.map((g) => ({ value: g.id, label: g.title }))]} />
           </div>
           <div className="flex items-end pb-2">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-ink cursor-pointer">
@@ -709,11 +711,29 @@ export function ItemDetailModal() {
                 const meta = reflectionKind(r.kind);
                 return (
                   <div key={r.id} className="p-3 rounded-2xl bg-canvas border border-line/60 space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-ink">{meta.label} · {fmtDate(r.entry_date, 'd MMM yyyy')}</span>
-                      <button type="button" onClick={() => ui.openReflection(item.key, { reflectionId: r.id })} className="text-xs text-sub hover:text-ink underline">
-                        Edit
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button type="button" onClick={() => ui.openReflection(item.key, { reflectionId: r.id })} className="text-xs text-sub hover:text-ink underline">
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            ui.askConfirm({
+                              title: 'Delete reflection?',
+                              message: `Are you sure you want to delete "${r.title || 'this reflection'}"?`,
+                              onConfirm: async () => {
+                                await db.remove('reflections', r.id);
+                                toast('Reflection deleted');
+                              },
+                            })
+                          }
+                          className="text-xs text-rose-600 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                     {meta.prompts.map((p) =>
                       r.answers?.[p.key] ? (
@@ -723,7 +743,7 @@ export function ItemDetailModal() {
                         </div>
                       ) : null,
                     )}
-                    {r.note && <p className="text-xs text-sub pt-1 border-t border-line/50">{r.note}</p>}
+                    {r.note && <p className="text-xs text-sub pt-1 border-t border-line/50">{r.note.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}</p>}
                   </div>
                 );
               })}

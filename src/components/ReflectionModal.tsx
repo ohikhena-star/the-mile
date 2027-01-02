@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { Modal } from './ui';
 import { NoteEditor, sanitizeNoteHtml } from './NoteEditor';
 import { Select } from './Select';
-import { appStore, useData } from '@/lib/store';
+import { appStore, db, toast, useData } from '@/lib/store';
 import { ui, useUi } from '@/lib/ui';
 import { findItem } from '@/lib/items';
 import { saveReflection, setStatus } from '@/lib/actions';
-import { kindForCategory, REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
+import { kindForCategory, promptsForTask, REFLECTION_KINDS, reflectionKind } from '@/lib/prompts';
 import { today } from '@/lib/dates';
 
 export function ReflectionModal() {
@@ -17,7 +17,7 @@ export function ReflectionModal() {
   const item = req?.itemKey ? findItem(data, req.itemKey) : null;
   const existing = req?.reflectionId ? data.reflections.find((r) => r.id === req.reflectionId) : null;
 
-  const initialKind = existing?.kind ?? (item ? kindForCategory(item.category, item.reflectionKind) : 'general');
+  const initialKind = existing?.kind ?? (item ? kindForCategory(item.category, item.reflectionKind, item.title) : 'general');
   const [kind, setKind] = useState(initialKind);
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -47,7 +47,7 @@ export function ReflectionModal() {
       setPromptsOpen(false);
       return;
     }
-    const k = existing?.kind ?? (item ? kindForCategory(item.category, item.reflectionKind) : 'general');
+    const k = existing?.kind ?? (item ? kindForCategory(item.category, item.reflectionKind, item.title) : 'general');
     setKind(k);
     setTitle(existing?.title ?? item?.title ?? '');
     setSubtitle(String(existing?.answers?.__subtitle ?? ''));
@@ -69,14 +69,21 @@ export function ReflectionModal() {
   }, [req?.itemKey, req?.reflectionId, !!req]);
 
   if (!req) return null;
-  const meta = reflectionKind(kind);
+  const prompts = promptsForTask(kind, item?.title);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
+      const plainBody = body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+      const hasContent = Boolean(plainBody || subtitle.trim());
+
       if (req?.completing && item && item.status !== 'completed') {
         await setStatus(item, 'completed');
+      }
+      if (req?.completing && !hasContent) {
+        ui.closeReflection();
+        return;
       }
       const freshItem = item ? findItem(appStore.get().data, item.key) ?? item : null;
       await saveReflection(freshItem, {
@@ -172,7 +179,7 @@ export function ReflectionModal() {
               </button>
               {promptsOpen && (
                 <div className="absolute left-0 bottom-11 z-40 w-72 rounded-2xl bg-surface border border-line shadow-float p-1.5 space-y-0.5">
-                  {meta.prompts.map((p) => (
+                  {prompts.map((p) => (
                     <button
                       key={p.key}
                       type="button"
@@ -208,6 +215,26 @@ export function ReflectionModal() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            {existing && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  ui.askConfirm({
+                    title: 'Delete reflection?',
+                    message: `Are you sure you want to delete "${existing.title || 'this reflection'}"?`,
+                    onConfirm: async () => {
+                      await db.remove('reflections', existing.id);
+                      toast('Reflection deleted');
+                      ui.closeReflection();
+                    },
+                  })
+                }
+                className="btn-ghost text-xs text-rose-600"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </button>
+            )}
             <button type="button" onClick={() => ui.closeReflection()} className="btn-secondary" disabled={busy}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={busy}>
               {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

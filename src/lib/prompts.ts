@@ -92,15 +92,42 @@ export const REFLECTION_KINDS: ReflectionKind[] = [
 export const reflectionKind = (v?: string | null): ReflectionKind =>
   REFLECTION_KINDS.find((k) => k.value === v) ?? REFLECTION_KINDS[REFLECTION_KINDS.length - 1];
 
-/** Default reflection template for a task category when none is configured. */
-export function kindForCategory(category?: string | null, explicit?: string | null): string {
+/** Default reflection template for a task category/title when none is configured. */
+export function kindForCategory(category?: string | null, explicit?: string | null, title?: string | null): string {
   if (explicit && REFLECTION_KINDS.some((k) => k.value === explicit)) return explicit;
+  const t = (title ?? '').toLowerCase();
+  if (/\b(cold dm|outreach|dm'?s|reach out|follow ?up)\b/.test(t)) return 'outreach';
+  if (/\b(founder|client|partner|pitch|sales|lead|business dev)\b/.test(t)) return 'bizdev';
+  if (/\b(grant|fellowship|scholarship|application|apply for)\b/.test(t)) return 'grant';
+  if (/\b(pray|bible|church|devotion|fast|meditat|worship|sermon)\b/.test(t)) return 'spiritual';
+  if (/\b(workout|gym|run|jog|exercise|stretch|pushup|cardio|lift)\b/.test(t)) return 'fitness';
+  if (/\b(post|reel|video|youtube|content|tiktok|newsletter|article|tweet)\b/.test(t)) return 'content';
   switch (category) {
     case 'content': return 'content';
     case 'fitness': return 'fitness';
     case 'spirituality': return 'spiritual';
+    case 'business': return 'bizdev';
     default: return 'general';
   }
+}
+
+/** Returns prompts tailored to the specific task title when available. */
+export function promptsForTask(kind: string, taskTitle?: string | null): Prompt[] {
+  const base = reflectionKind(kind).prompts;
+  const cleanTitle = taskTitle?.trim();
+  if (!cleanTitle) return base;
+  if (kind === 'general') {
+    return [
+      { key: 'accomplished', label: `What did I finish or learn in "${cleanTitle}"?` },
+      { key: 'went_well', label: `What went well with "${cleanTitle}"?` },
+      { key: 'challenging', label: `What was challenging or needs another pass?` },
+      { key: 'next', label: `What is my next step after "${cleanTitle}"?` },
+    ];
+  }
+  return [
+    { key: 'task_focus', label: `Key outcome from "${cleanTitle}"?` },
+    ...base,
+  ];
 }
 
 export const JOURNAL_KINDS = [
