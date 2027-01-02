@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CalendarPlus, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Trash2 } from 'lucide-react';
+import { Calendar, Check, Copy, Edit3, ExternalLink, Loader2, MessageSquarePlus, Plus, Repeat, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { Badge, CategoryPill, CheckCircle, Modal } from './ui';
 import { ShareCardModal } from './ShareCardModal';
 import { Select } from './Select';
@@ -7,7 +7,6 @@ import { DateField, TimeField } from './DateTimePickers';
 import { getCategories, label, PRIORITIES, TASK_STATUSES } from '@/lib/constants';
 import { fmtDate, fmtTime, hhmm, today, uid } from '@/lib/dates';
 import { suggestSubtasks } from '@/lib/goalPlan';
-import { downloadReminderIcs } from '@/lib/ics';
 import type { ShareCardPayload } from '@/lib/shareCard';
 import { findItem, subtasksOf } from '@/lib/items';
 import { duplicateTask, reflectionsFor, reschedule, setStatus } from '@/lib/actions';
@@ -503,7 +502,6 @@ export function RecurringEditorModal() {
 export function ItemDetailModal() {
   const key = useUi((s) => s.itemKey);
   const data = useData();
-  const settings = useSettings();
   const item = key ? findItem(data, key) : null;
   const [reschedDate, setReschedDate] = useState('');
   const [subTitle, setSubTitle] = useState('');
@@ -794,17 +792,6 @@ export function ItemDetailModal() {
               className="btn-ghost text-xs"
             >
               <Share2 className="w-3.5 h-3.5" /> Share
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                downloadReminderIcs(item, settings?.reminders?.leadMinutes ?? 15);
-                toast('Calendar reminder downloaded', { tone: 'success' });
-              }}
-              className="btn-ghost text-xs"
-              title="Add reminder to device calendar"
-            >
-              <CalendarPlus className="w-3.5 h-3.5" /> Remind
             </button>
           </div>
           {item.status !== 'completed' && (
